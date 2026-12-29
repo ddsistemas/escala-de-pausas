@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Escala de pausa</title>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- SheetJS (xlsx) para leitura automática do Pausas.xlsx no GitHub -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    /* Ajustes sutis de barra de rolagem e transições */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.5);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.7);
+    }
+    .pulse-dot {
+      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.92); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 min-h-screen">
+
+  <!-- Cabeçalho Principal -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Título -->
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+              Escala de pausa
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Acompanhamento em tempo real • Base: <span class="font-medium text-slate-700 dark:text-slate-300">Pausas.xlsx</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Controles do Cabeçalho: Relógio ao vivo e Tema -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <!-- Relógio Digital -->
+          <div class="flex items-center gap-2.5 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 pulse-dot"></span>
+            <div class="leading-none">
+              <div class="text-[10px] uppercase tracking-wider font-semibold text-slate-500 dark:text-slate-400">Horário ao vivo</div>
+              <div id="liveClock" class="text-sm sm:text-base font-bold tabular-nums text-slate-900 dark:text-white">--:--:--</div>
+            </div>
+          </div>
+
+          <!-- Botão Modo Claro/Escuro -->
+          <button id="themeToggle" aria-label="Alternar tema" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition">
+            <!-- Sol (modo escuro ativo) -->
+            <svg id="sunIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <!-- Lua (modo claro ativo) -->
+            <svg id="moonIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Cards de KPI + Resumo de Turnos Compacto -->
+    <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- KPI 1: Total de Agentes -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total de Agentes</p>
+            <h2 id="totalAgentsDisplay" class="text-3xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">53</h2>
+          </div>
+          <span class="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </span>
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-4">
+          Operação ativa distribuída em <span class="font-semibold text-slate-700 dark:text-slate-300">4 turnos</span>.
+        </p>
+      </div>
+
+      <!-- KPI 2: Agentes Disponíveis Agora -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Disponíveis Agora</p>
+            <h2 id="activeSlotAvailable" class="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">53</h2>
+          </div>
+          <span class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </span>
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-4">
+          Agentes em operação no horário selecionado.
+        </p>
+      </div>
+
+      <!-- KPI 3: Agentes em Pausa no Horário Selecionado -->
+      <div class="bg-gradient-to-br from-indigo-600 to-violet-600 text-white rounded-2xl p-5 shadow-md shadow-indigo-500/20 flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-indigo-100">Em Pausa Agora (<span id="activeSlotLabel">--:--</span>)</p>
+            <h2 id="activeSlotTotal" class="text-3xl font-extrabold mt-1 tabular-nums">0</h2>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/20 backdrop-blur-sm" id="slotModeBadge">
+            Ao vivo
+          </span>
+        </div>
+        <div class="flex items-center gap-3 text-xs text-indigo-100 mt-4 pt-3 border-t border-white/15">
+          <span>D1: <strong id="activeSlotD1" class="text-white tabular-nums">0</strong></span>
+          <span>Lanche: <strong id="activeSlotLanche" class="text-white tabular-nums">0</strong></span>
+          <span>D2: <strong id="activeSlotD2" class="text-white tabular-nums">0</strong></span>
+        </div>
+      </div>
+
+      <!-- Card 4: Resumo de Turnos Compacto -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-2">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Resumo de Turnos</p>
+          <span id="shiftsTotalBadge" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 px-2 py-0.5 rounded-full">53 total</span>
+        </div>
+        <div id="shiftsGrid" class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/70 rounded-lg px-2.5 py-1.5">
+            <span class="text-slate-600 dark:text-slate-300 font-medium">8h-14h</span>
+            <span class="font-bold tabular-nums text-slate-900 dark:text-white">26</span>
+          </div>
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/70 rounded-lg px-2.5 py-1.5">
+            <span class="text-slate-600 dark:text-slate-300 font-medium">10h-16h</span>
+            <span class="font-bold tabular-nums text-slate-900 dark:text-white">3</span>
+          </div>
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/70 rounded-lg px-2.5 py-1.5">
+            <span class="text-slate-600 dark:text-slate-300 font-medium">12h-18h</span>
+            <span class="font-bold tabular-nums text-slate-900 dark:text-white">1</span>
+          </div>
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/70 rounded-lg px-2.5 py-1.5">
+            <span class="text-slate-600 dark:text-slate-300 font-medium">14h-20h</span>
+            <span class="font-bold tabular-nums text-slate-900 dark:text-white">23</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabela Detalhada da Escala com Filtros (LOGO ABAIXO DOS KPIs) -->
+    <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+      <!-- Barra de Ferramentas e Filtros -->
+      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <!-- Abas de Período -->
+        <div class="inline-flex p-1 bg-slate-100 dark:bg-slate-800 rounded-xl self-start">
+          <button data-period="all" class="period-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm">
+            Todos (09:00 - 18:50)
+          </button>
+          <button data-period="morning" class="period-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            Manhã (09:00 - 13:50)
+          </button>
+          <button data-period="afternoon" class="period-tab px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            Tarde (14:00 - 18:50)
+          </button>
+        </div>
+
+        <!-- Filtros por Tipo de Pausa -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">Filtrar tipo:</span>
+          <button data-type="all" class="type-chip px-3 py-1.5 rounded-full text-xs font-semibold border transition bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent">
+            Todos
+          </button>
+          <button data-type="d1" class="type-chip px-3 py-1.5 rounded-full text-xs font-semibold border transition bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 border-slate-200 dark:border-slate-700 hover:border-indigo-400">
+            Descanso 1
+          </button>
+          <button data-type="lanche" class="type-chip px-3 py-1.5 rounded-full text-xs font-semibold border transition bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 border-slate-200 dark:border-slate-700 hover:border-amber-400">
+            Lanche
+          </button>
+          <button data-type="d2" class="type-chip px-3 py-1.5 rounded-full text-xs font-semibold border transition bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border-slate-200 dark:border-slate-700 hover:border-emerald-400">
+            Descanso 2
+          </button>
+          <label class="inline-flex items-center gap-1.5 ml-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+            <input id="onlyWithBreaks" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            Ocultar vazios
+          </label>
+        </div>
+      </div>
+
+      <!-- Tabela Responsiva -->
+      <div class="overflow-x-auto max-h-[600px]">
+        <table class="w-full text-sm text-left border-collapse">
+          <thead class="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+            <tr>
+              <th class="px-5 py-3.5 font-semibold">Período</th>
+              <th class="px-4 py-3.5 font-semibold text-center text-indigo-600 dark:text-indigo-400">Descanso 1 (10 min)</th>
+              <th class="px-4 py-3.5 font-semibold text-center text-amber-600 dark:text-amber-400">Lanche (20 min)</th>
+              <th class="px-4 py-3.5 font-semibold text-center text-emerald-600 dark:text-emerald-400">Descanso 2 (10 min)</th>
+              <th class="px-4 py-3.5 font-semibold text-center">Total do Slot</th>
+              <th class="px-5 py-3.5 font-semibold text-center">Controle da Supervisão</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/80">
+            <!-- Preenchido via JavaScript -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Gráfico (DEPOIS DA TABELA) -->
+    <section>
+      <!-- Gráfico Chart.js (largura total) -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">Volume de Agentes em Pausa por Horário</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Barras empilhadas de 09:00 às 18:50 (intervalos de 10 minutos)</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
+            <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <span class="w-3 h-3 rounded-sm bg-indigo-500 inline-block"></span> Descanso 1 (10m)
+            </span>
+            <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <span class="w-3 h-3 rounded-sm bg-amber-500 inline-block"></span> Lanche (20m)
+            </span>
+            <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <span class="w-3 h-3 rounded-sm bg-emerald-500 inline-block"></span> Descanso 2 (10m)
+            </span>
+          </div>
+        </div>
+        <div class="relative w-full h-72 sm:h-80">
+          <canvas id="breaksChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-400 dark:text-slate-500 pb-6">
+      Painel operacional gerado a partir de <strong>Pausas.xlsx</strong>.
+    </footer>
+  </main>
+
+  <script>
+    let TOTAL_AGENTS = 53;
+    const THEME_KEY = 'telemarketing_pausas_theme';
+    const CHECKINS_KEY = 'telemarketing_pausas_checkins';
+    // =========================================================================
+    // 1. DADOS EXATOS EXTRAÍDOS DE Pausas.xlsx (fallback caso o fetch falhe)
+    // =========================================================================
+    let SCHEDULE_DATA = [
+      // Manhã
+      { time: '09:00', period: 'morning', d1: 6, lanche: 0, d2: 0 },
+      { time: '09:10', period: 'morning', d1: 6, lanche: 0, d2: 0 },
+      { time: '09:20', period: 'morning', d1: 6, lanche: 0, d2: 0 },
+      { time: '09:30', period: 'morning', d1: 4, lanche: 0, d2: 0 },
+      { time: '09:40', period: 'morning', d1: 4, lanche: 0, d2: 0 },
+      { time: '09:50', period: 'morning', d1: 0, lanche: 0, d2: 0 },
+      { time: '10:00', period: 'morning', d1: 0, lanche: 5, d2: 0 },
+      { time: '10:10', period: 'morning', d1: 0, lanche: 0, d2: 0 },
+      { time: '10:20', period: 'morning', d1: 0, lanche: 5, d2: 0 },
+      { time: '10:30', period: 'morning', d1: 0, lanche: 0, d2: 0 },
+      { time: '10:40', period: 'morning', d1: 0, lanche: 4, d2: 0 },
+      { time: '10:50', period: 'morning', d1: 0, lanche: 0, d2: 0 },
+      { time: '11:00', period: 'morning', d1: 0, lanche: 4, d2: 0 },
+      { time: '11:10', period: 'morning', d1: 0, lanche: 0, d2: 0 },
+      { time: '11:20', period: 'morning', d1: 0, lanche: 4, d2: 0 },
+      { time: '11:30', period: 'morning', d1: 1, lanche: 0, d2: 0 },
+      { time: '11:40', period: 'morning', d1: 0, lanche: 4, d2: 0 },
+      { time: '11:50', period: 'morning', d1: 2, lanche: 0, d2: 0 },
+      { time: '12:00', period: 'morning', d1: 0, lanche: 0, d2: 5 },
+      { time: '12:10', period: 'morning', d1: 0, lanche: 0, d2: 5 },
+      { time: '12:20', period: 'morning', d1: 0, lanche: 0, d2: 5 },
+      { time: '12:30', period: 'morning', d1: 0, lanche: 0, d2: 5 },
+      { time: '12:40', period: 'morning', d1: 0, lanche: 0, d2: 6 },
+      { time: '12:50', period: 'morning', d1: 0, lanche: 0, d2: 0 },
+      { time: '13:00', period: 'morning', d1: 0, lanche: 1, d2: 0 },
+      { time: '13:10', period: 'morning', d1: 0, lanche: 0, d2: 0 },
+      { time: '13:20', period: 'morning', d1: 0, lanche: 1, d2: 0 },
+      { time: '13:30', period: 'morning', d1: 1, lanche: 0, d2: 0 },
+      { time: '13:40', period: 'morning', d1: 0, lanche: 1, d2: 0 },
+      { time: '13:50', period: 'morning', d1: 0, lanche: 0, d2: 0 },
+      // Tarde
+      { time: '14:00', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '14:10', period: 'afternoon', d1: 0, lanche: 0, d2: 1 },
+      { time: '14:20', period: 'afternoon', d1: 0, lanche: 0, d2: 1 },
+      { time: '14:30', period: 'afternoon', d1: 0, lanche: 0, d2: 1 },
+      { time: '14:40', period: 'afternoon', d1: 0, lanche: 0, d2: 1 },
+      { time: '14:50', period: 'afternoon', d1: 0, lanche: 0, d2: 1 },
+      { time: '15:00', period: 'afternoon', d1: 5, lanche: 1, d2: 0 },
+      { time: '15:10', period: 'afternoon', d1: 5, lanche: 0, d2: 0 },
+      { time: '15:20', period: 'afternoon', d1: 4, lanche: 0, d2: 0 },
+      { time: '15:30', period: 'afternoon', d1: 3, lanche: 0, d2: 0 },
+      { time: '15:40', period: 'afternoon', d1: 3, lanche: 0, d2: 0 },
+      { time: '15:50', period: 'afternoon', d1: 3, lanche: 0, d2: 0 },
+      { time: '16:00', period: 'afternoon', d1: 0, lanche: 3, d2: 0 },
+      { time: '16:10', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '16:20', period: 'afternoon', d1: 0, lanche: 5, d2: 0 },
+      { time: '16:30', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '16:40', period: 'afternoon', d1: 0, lanche: 6, d2: 1 },
+      { time: '16:50', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '17:00', period: 'afternoon', d1: 0, lanche: 5, d2: 0 },
+      { time: '17:10', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '17:20', period: 'afternoon', d1: 0, lanche: 4, d2: 0 },
+      { time: '17:30', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '17:40', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '17:50', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '18:00', period: 'afternoon', d1: 0, lanche: 0, d2: 3 },
+      { time: '18:10', period: 'afternoon', d1: 0, lanche: 0, d2: 3 },
+      { time: '18:20', period: 'afternoon', d1: 0, lanche: 0, d2: 3 },
+      { time: '18:30', period: 'afternoon', d1: 0, lanche: 0, d2: 4 },
+      { time: '18:40', period: 'afternoon', d1: 0, lanche: 0, d2: 5 },
+      { time: '18:50', period: 'afternoon', d1: 0, lanche: 0, d2: 5 },
+    ];
+
+    // =========================================================================
+    // 1.1 CARREGAMENTO AUTOMÁTICO DE ./Pausas.xlsx (ideal para GitHub Pages)
+    // =========================================================================
+    function formatExcelTime(val) {
+      if (val === undefined || val === null || val === '') return null;
+      if (typeof val === 'number') {
+        const totalMinutes = Math.round(val * 24 * 60);
+        const hh = String(Math.floor(totalMinutes / 60) % 24).padStart(2, '0');
+        const mm = String(totalMinutes % 60).padStart(2, '0');
+        return `${hh}:${mm}`;
+      }
+      const str = String(val).trim();
+      const match = str.match(/(\d{1,2}):(\d{2})/);
+      if (match) {
+        return `${match[1].padStart(2, '0')}:${match[2]}`;
+      }
+      return null;
+    }
+
+    function toInt(val) {
+      const n = parseInt(val, 10);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+
+    function renderShiftsCard(shifts, total) {
+      document.getElementById('totalAgentsDisplay').textContent = total;
+      document.getElementById('shiftsTotalBadge').textContent = `${total} total`;
+      const grid = document.getElementById('shiftsGrid');
+      if (grid && shifts.length > 0) {
+        grid.innerHTML = shifts
+          .map(
+            (s) => `
+            <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/70 rounded-lg px-2.5 py-1.5">
+              <span class="text-slate-600 dark:text-slate-300 font-medium">${s.horario}</span>
+              <span class="font-bold tabular-nums text-slate-900 dark:text-white">${s.agentes}</span>
+            </div>`
+          )
+          .join('');
+      }
+    }
+
+    async function loadExcelFromRepo() {
+      if (typeof XLSX === 'undefined') return;
+      try {
+        // Cache-busting (?v=...) garante que o navegador busque a versão nova após subir no GitHub
+        const response = await fetch(`./Pausas.xlsx?v=${Date.now()}`, { cache: 'no-store' });
+        if (!response.ok) return;
+
+        const buffer = await response.arrayBuffer();
+        const workbook = XLSX.read(buffer, { type: 'array' });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' });
+
+        const parsedSchedule = [];
+        const parsedShifts = [];
+
+        // Lê turnos (colunas C e D -> índices 2 e 3) e slots da manhã/tarde a partir da linha 9 (índice 8)
+        for (let r = 8; r < rows.length; r++) {
+          const row = rows[r] || [];
+
+          // Turno
+          const turnoLabel = String(row[2] || '').trim();
+          const turnoQtd = toInt(row[3]);
+          if (turnoLabel && turnoQtd > 0) {
+            parsedShifts.push({ horario: turnoLabel.replace(/\s+/g, ''), agentes: turnoQtd });
+          }
+
+          // Bloco Manhã (colunas F, G, H, I -> índices 5, 6, 7, 8)
+          const mTime = formatExcelTime(row[5]);
+          if (mTime) {
+            parsedSchedule.push({
+              time: mTime,
+              period: 'morning',
+              d1: toInt(row[6]),
+              lanche: toInt(row[7]),
+              d2: toInt(row[8]),
+            });
+          }
+
+          // Bloco Tarde (colunas K, L, M, N -> índices 10, 11, 12, 13)
+          const aTime = formatExcelTime(row[10]);
+          if (aTime) {
+            parsedSchedule.push({
+              time: aTime,
+              period: 'afternoon',
+              d1: toInt(row[11]),
+              lanche: toInt(row[12]),
+              d2: toInt(row[13]),
+            });
+          }
+        }
+
+        if (parsedSchedule.length > 0) {
+          parsedSchedule.sort((a, b) => a.time.localeCompare(b.time));
+          SCHEDULE_DATA = parsedSchedule;
+        }
+        if (parsedShifts.length > 0) {
+          TOTAL_AGENTS = parsedShifts.reduce((acc, s) => acc + s.agentes, 0);
+          renderShiftsCard(parsedShifts, TOTAL_AGENTS);
+        }
+
+        updateClockAndActiveKPI();
+        renderTable();
+        renderChart();
+      } catch (err) {
+        console.warn('Usando dados embutidos (não foi possível carregar ./Pausas.xlsx):', err);
+      }
+    }
+
+    // Estado da aplicação
+    let state = {
+      periodFilter: 'all',
+      typeFilter: 'all',
+      onlyWithBreaks: false,
+      checkins: loadCheckins(),
+    };
+
+    let breaksChart = null;
+
+    function loadCheckins() {
+      try {
+        const raw = localStorage.getItem(CHECKINS_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveCheckins() {
+      try {
+        localStorage.setItem(CHECKINS_KEY, JSON.stringify(state.checkins));
+      } catch (e) {
+        console.warn('Não foi possível salvar no localStorage:', e);
+      }
+    }
+
+    function adjustCheckin(slot, delta, maxTotal) {
+      const current = state.checkins[slot] || 0;
+      const next = Math.max(0, Math.min(maxTotal, current + delta));
+      state.checkins[slot] = next;
+      saveCheckins();
+      renderTable();
+    }
+
+    function toggleAllSlotCheckin(slot, maxTotal) {
+      const current = state.checkins[slot] || 0;
+      state.checkins[slot] = current >= maxTotal ? 0 : maxTotal;
+      saveCheckins();
+      renderTable();
+    }
+
+    function getCurrentSlotString() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(Math.floor(now.getMinutes() / 10) * 10).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function getActiveSlot() {
+      return getCurrentSlotString();
+    }
+
+    function getRowTotal(row) {
+      return row.d1 + row.lanche + row.d2;
+    }
+
+    // =========================================================================
+    // 3. RELÓGIO AO VIVO E KPIs DO SLOT ATUAL
+    // =========================================================================
+    function updateClockAndActiveKPI() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('liveClock').textContent = `${hh}:${mm}:${ss}`;
+
+      const activeSlot = getActiveSlot();
+      const slotData = SCHEDULE_DATA.find((r) => r.time === activeSlot);
+
+      document.getElementById('activeSlotLabel').textContent = activeSlot;
+      document.getElementById('slotModeBadge').textContent = 'Ao vivo';
+
+      const inBreak = slotData ? getRowTotal(slotData) : 0;
+      const available = Math.max(0, TOTAL_AGENTS - inBreak);
+
+      document.getElementById('activeSlotTotal').textContent = inBreak;
+      document.getElementById('activeSlotAvailable').textContent = available;
+
+      if (slotData) {
+        document.getElementById('activeSlotD1').textContent = slotData.d1;
+        document.getElementById('activeSlotLanche').textContent = slotData.lanche;
+        document.getElementById('activeSlotD2').textContent = slotData.d2;
+      } else {
+        document.getElementById('activeSlotD1').textContent = '0';
+        document.getElementById('activeSlotLanche').textContent = '0';
+        document.getElementById('activeSlotD2').textContent = '0';
+      }
+    }
+
+    // =========================================================================
+    // 4. RENDERIZAÇÃO DA TABELA
+    // =========================================================================
+    function badgeCell(count, colorClasses) {
+      if (count === 0) {
+        return `<span class="text-slate-300 dark:text-slate-700 font-medium">—</span>`;
+      }
+      return `<span class="inline-flex items-center justify-center min-w-[2rem] px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums ${colorClasses}">${count}</span>`;
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('scheduleTableBody');
+      const activeSlot = getActiveSlot();
+
+      const filtered = SCHEDULE_DATA.filter((row) => {
+        if (state.periodFilter !== 'all' && row.period !== state.periodFilter) return false;
+        if (state.typeFilter === 'd1' && row.d1 === 0) return false;
+        if (state.typeFilter === 'lanche' && row.lanche === 0) return false;
+        if (state.typeFilter === 'd2' && row.d2 === 0) return false;
+        if (state.onlyWithBreaks && getRowTotal(row) === 0) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+              Nenhum horário encontrado para os filtros selecionados.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((row) => {
+          const total = getRowTotal(row);
+          const isCurrent = row.time === activeSlot;
+          const confirmed = Math.min(total, state.checkins[row.time] || 0);
+          const isComplete = total > 0 && confirmed >= total;
+
+          let rowClass = 'transition-colors hover:bg-slate-50/90 dark:hover:bg-slate-800/50';
+          if (isCurrent) {
+            rowClass =
+              'bg-indigo-50/90 dark:bg-indigo-500/15 ring-1 ring-inset ring-indigo-400/50 dark:ring-indigo-400/40';
+          } else if (isComplete) {
+            rowClass = 'bg-emerald-50/50 dark:bg-emerald-500/10 hover:bg-emerald-50 dark:hover:bg-emerald-500/15';
+          }
+
+          const controlHtml =
+            total === 0
+              ? `<span class="text-slate-300 dark:text-slate-700 text-xs">—</span>`
+              : `
+                <div class="inline-flex items-center justify-center gap-1.5">
+                  <button
+                    type="button"
+                    onclick="adjustCheckin('${row.time}', -1, ${total})"
+                    aria-label="Remover 1 agente em pausa às ${row.time}"
+                    class="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center transition disabled:opacity-30"
+                    ${confirmed <= 0 ? 'disabled' : ''}
+                  >−</button>
+                  <button
+                    type="button"
+                    onclick="toggleAllSlotCheckin('${row.time}', ${total})"
+                    title="Clique para marcar/desmarcar todos"
+                    class="min-w-[4.5rem] px-2.5 py-1 rounded-lg text-xs font-bold tabular-nums border transition ${
+                      isComplete
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                        : confirmed > 0
+                        ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                    }"
+                  >${confirmed} / ${total}</button>
+                  <button
+                    type="button"
+                    onclick="adjustCheckin('${row.time}', 1, ${total})"
+                    aria-label="Adicionar 1 agente em pausa às ${row.time}"
+                    class="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center transition disabled:opacity-30"
+                    ${confirmed >= total ? 'disabled' : ''}
+                  >+</button>
+                </div>
+              `;
+
+          return `
+            <tr class="${rowClass}" data-slot="${row.time}">
+              <td class="px-5 py-3 font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
+                <div class="flex items-center gap-2">
+                  <span>${row.time}</span>
+                  ${
+                    isCurrent
+                      ? `<span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-indigo-600 text-white">Atual</span>`
+                      : ''
+                  }
+                </div>
+              </td>
+              <td class="px-4 py-3 text-center">
+                ${badgeCell(row.d1, 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300')}
+              </td>
+              <td class="px-4 py-3 text-center">
+                ${badgeCell(row.lanche, 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300')}
+              </td>
+              <td class="px-4 py-3 text-center">
+                ${badgeCell(row.d2, 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300')}
+              </td>
+              <td class="px-4 py-3 text-center font-extrabold tabular-nums text-slate-800 dark:text-slate-100">
+                ${total > 0 ? total : '<span class="text-slate-300 dark:text-slate-700 font-normal">0</span>'}
+              </td>
+              <td class="px-5 py-3 text-center whitespace-nowrap">
+                ${controlHtml}
+              </td>
+            </tr>`;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // 5. GRÁFICO INTERATIVO (CHART.JS)
+    // =========================================================================
+    function renderChart() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#cbd5e1' : '#475569';
+      const gridColor = isDark ? 'rgba(51, 65, 85, 0.5)' : 'rgba(226, 232, 240, 0.9)';
+
+      const ctx = document.getElementById('breaksChart').getContext('2d');
+      if (breaksChart) {
+        breaksChart.destroy();
+      }
+
+      breaksChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: SCHEDULE_DATA.map((r) => r.time),
+          datasets: [
+            {
+              label: 'Descanso 1 (10 min)',
+              data: SCHEDULE_DATA.map((r) => r.d1),
+              backgroundColor: '#6366f1',
+              borderRadius: 3,
+              stack: 'pausas',
+            },
+            {
+              label: 'Lanche (20 min)',
+              data: SCHEDULE_DATA.map((r) => r.lanche),
+              backgroundColor: '#f59e0b',
+              borderRadius: 3,
+              stack: 'pausas',
+            },
+            {
+              label: 'Descanso 2 (10 min)',
+              data: SCHEDULE_DATA.map((r) => r.d2),
+              backgroundColor: '#10b981',
+              borderRadius: 3,
+              stack: 'pausas',
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false,
+          },
+          plugins: {
+            legend: {
+              display: false,
+            },
+            tooltip: {
+              backgroundColor: isDark ? '#0f172a' : '#1e293b',
+              titleColor: '#f8fafc',
+              bodyColor: '#e2e8f0',
+              padding: 12,
+              cornerRadius: 10,
+              callbacks: {
+                footer: (items) => {
+                  const sum = items.reduce((acc, it) => acc + (it.parsed.y || 0), 0);
+                  return `Total no slot: ${sum} agente(s)`;
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              stacked: true,
+              ticks: {
+                color: textColor,
+                font: { size: 10 },
+                maxRotation: 45,
+                minRotation: 45,
+              },
+              grid: {
+                display: false,
+              },
+            },
+            y: {
+              stacked: true,
+              beginAtZero: true,
+              ticks: {
+                stepSize: 1,
+                color: textColor,
+                font: { size: 11 },
+              },
+              grid: {
+                color: gridColor,
+              },
+            },
+          },
+        },
+      });
+    }
+
+    // =========================================================================
+    // 7. INICIALIZAÇÃO DE CONTROLES E EVENTOS
+    // =========================================================================
+    function initTheme() {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'light') {
+        document.documentElement.classList.remove('dark');
+      } else {
+        document.documentElement.classList.add('dark');
+      }
+      document.getElementById('themeToggle').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+        renderChart();
+      });
+    }
+
+    function initFilters() {
+      // Abas de período
+      document.querySelectorAll('.period-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.periodFilter = btn.dataset.period;
+          document.querySelectorAll('.period-tab').forEach((b) => {
+            b.classList.remove('bg-white', 'dark:bg-slate-900', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-sm');
+            b.classList.add('text-slate-600', 'dark:text-slate-400');
+          });
+          btn.classList.add('bg-white', 'dark:bg-slate-900', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-sm');
+          btn.classList.remove('text-slate-600', 'dark:text-slate-400');
+          renderTable();
+        });
+      });
+
+      // Chips de tipo
+      document.querySelectorAll('.type-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.typeFilter = btn.dataset.type;
+          document.querySelectorAll('.type-chip').forEach((b) => {
+            b.classList.remove('bg-slate-900', 'dark:bg-white', 'text-white', 'dark:text-slate-900', 'border-transparent');
+            b.classList.add('bg-white', 'dark:bg-slate-800', 'border-slate-200', 'dark:border-slate-700');
+          });
+          btn.classList.add('bg-slate-900', 'dark:bg-white', 'text-white', 'dark:text-slate-900', 'border-transparent');
+          btn.classList.remove('bg-white', 'dark:bg-slate-800', 'border-slate-200', 'dark:border-slate-700');
+          renderTable();
+        });
+      });
+
+      // Checkbox ocultar vazios
+      document.getElementById('onlyWithBreaks').addEventListener('change', (e) => {
+        state.onlyWithBreaks = e.target.checked;
+        renderTable();
+      });
+    }
+
+    function initResetModal() {
+      const modal = document.getElementById('confirmModal');
+      document.getElementById('openResetModalBtn').addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      document.getElementById('cancelResetBtn').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        state.checkins = {};
+        saveCheckins();
+        renderTable();
+        updateProgressBar();
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        showToast('Todas as marcações foram resetadas.');
+      });
+    }
+
+    // Boot
+    document.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      initFilters();
+      updateClockAndActiveKPI();
+      renderTable();
+      renderChart();
+      // Tenta ler ./Pausas.xlsx automaticamente quando hospedado (ex: GitHub Pages)
+      loadExcelFromRepo();
+
+      setInterval(() => {
+        const prevSlot = document.getElementById('activeSlotLabel').textContent;
+        updateClockAndActiveKPI();
+        if (prevSlot !== getActiveSlot()) {
+          renderTable();
+        }
+      }, 1000);
+    });
+  </script>
+</body>
+</html>
