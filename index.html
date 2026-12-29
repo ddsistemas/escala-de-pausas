@@ -355,7 +355,10 @@
     function formatExcelTime(val) {
       if (val === undefined || val === null || val === '') return null;
       if (typeof val === 'number') {
-        const totalMinutes = Math.round(val * 24 * 60);
+        // No Excel, horários são frações do dia (0 < val < 1) ou datas seriais (parte fracionária)
+        const frac = val % 1;
+        if (val === 0 && frac === 0) return null;
+        const totalMinutes = Math.round(frac * 24 * 60);
         const hh = String(Math.floor(totalMinutes / 60) % 24).padStart(2, '0');
         const mm = String(totalMinutes % 60).padStart(2, '0');
         return `${hh}:${mm}`;
@@ -402,41 +405,72 @@
         const sheet = workbook.Sheets[workbook.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' });
 
+        // Descobre automaticamente a linha do cabeçalho "Período" e as colunas
+        let headerRowIdx = -1;
+        let turnoCol = 2;
+        let agentesCol = 3;
+        const periodoCols = [];
+
+        for (let r = 0; r < rows.length; r++) {
+          const row = rows[r] || [];
+          const foundPeriods = [];
+          for (let c = 0; c < row.length; c++) {
+            const cell = String(row[c] || '').trim().toLowerCase();
+            if (cell === 'período' || cell === 'periodo') {
+              foundPeriods.push(c);
+            }
+            if (cell.includes('horário de entrada') || cell.includes('horario de entrada')) {
+              turnoCol = c;
+            }
+            if (cell.includes('total de agentes')) {
+              agentesCol = c;
+            }
+          }
+          if (foundPeriods.length > 0) {
+            headerRowIdx = r;
+            periodoCols.push(...foundPeriods);
+            break;
+          }
+        }
+
+        const startRow = headerRowIdx >= 0 ? headerRowIdx + 2 : 9;
+        const mCol = periodoCols[0] !== undefined ? periodoCols[0] : 5;
+        const aCol = periodoCols[1] !== undefined ? periodoCols[1] : 10;
+
         const parsedSchedule = [];
         const parsedShifts = [];
 
-        // Lê turnos (colunas C e D -> índices 2 e 3) e slots da manhã/tarde a partir da linha 9 (índice 8)
-        for (let r = 8; r < rows.length; r++) {
+        for (let r = startRow; r < rows.length; r++) {
           const row = rows[r] || [];
 
           // Turno
-          const turnoLabel = String(row[2] || '').trim();
-          const turnoQtd = toInt(row[3]);
+          const turnoLabel = String(row[turnoCol] || '').trim();
+          const turnoQtd = toInt(row[agentesCol]);
           if (turnoLabel && turnoQtd > 0) {
             parsedShifts.push({ horario: turnoLabel.replace(/\s+/g, ''), agentes: turnoQtd });
           }
 
-          // Bloco Manhã (colunas F, G, H, I -> índices 5, 6, 7, 8)
-          const mTime = formatExcelTime(row[5]);
-          if (mTime) {
+          // Bloco Manhã
+          const mTime = formatExcelTime(row[mCol]);
+          if (mTime && mTime !== '00:00') {
             parsedSchedule.push({
               time: mTime,
               period: 'morning',
-              d1: toInt(row[6]),
-              lanche: toInt(row[7]),
-              d2: toInt(row[8]),
+              d1: toInt(row[mCol + 1]),
+              lanche: toInt(row[mCol + 2]),
+              d2: toInt(row[mCol + 3]),
             });
           }
 
-          // Bloco Tarde (colunas K, L, M, N -> índices 10, 11, 12, 13)
-          const aTime = formatExcelTime(row[10]);
-          if (aTime) {
+          // Bloco Tarde
+          const aTime = formatExcelTime(row[aCol]);
+          if (aTime && aTime !== '00:00') {
             parsedSchedule.push({
               time: aTime,
               period: 'afternoon',
-              d1: toInt(row[11]),
-              lanche: toInt(row[12]),
-              d2: toInt(row[13]),
+              d1: toInt(row[aCol + 1]),
+              lanche: toInt(row[aCol + 2]),
+              d2: toInt(row[aCol + 3]),
             });
           }
         }
