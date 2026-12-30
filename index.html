@@ -525,6 +525,15 @@
       state.checkins[slot] = next;
       saveCheckins();
       renderTable();
+      updateClockAndActiveKPI();
+    }
+
+    function toggleAllSlotCheckin(slot, maxTotal) {
+      const current = state.checkins[slot] || 0;
+      state.checkins[slot] = current >= maxTotal ? 0 : maxTotal;
+      saveCheckins();
+      renderTable();
+      updateClockAndActiveKPI();
     }
 
     function toggleAllSlotCheckin(slot, maxTotal) {
@@ -562,19 +571,32 @@
       const activeSlot = getActiveSlot();
       const slotData = SCHEDULE_DATA.find((r) => r.time === activeSlot);
 
-      document.getElementById('activeSlotLabel').textContent = activeSlot;
-      document.getElementById('slotModeBadge').textContent = 'Ao vivo';
+      // Soma o total de agentes marcados manualmente na tabela
+      const totalConfirmed = SCHEDULE_DATA.reduce((acc, row) => {
+        const maxTotal = getRowTotal(row);
+        const val = Math.min(maxTotal, state.checkins[row.time] || 0);
+        return acc + val;
+      }, 0);
 
-      const inBreak = slotData ? getRowTotal(slotData) : 0;
+      document.getElementById('activeSlotLabel').textContent =
+        totalConfirmed > 0 ? 'Supervisão' : activeSlot;
+      document.getElementById('slotModeBadge').textContent =
+        totalConfirmed > 0 ? 'Confirmado' : 'Ao vivo';
+
+      const inBreak = totalConfirmed > 0 ? totalConfirmed : (slotData ? getRowTotal(slotData) : 0);
       const available = Math.max(0, TOTAL_AGENTS - inBreak);
 
       document.getElementById('activeSlotTotal').textContent = inBreak;
       document.getElementById('activeSlotAvailable').textContent = available;
 
-      if (slotData) {
+      if (slotData && totalConfirmed === 0) {
         document.getElementById('activeSlotD1').textContent = slotData.d1;
         document.getElementById('activeSlotLanche').textContent = slotData.lanche;
         document.getElementById('activeSlotD2').textContent = slotData.d2;
+      } else if (totalConfirmed > 0) {
+        document.getElementById('activeSlotD1').textContent = '-';
+        document.getElementById('activeSlotLanche').textContent = '-';
+        document.getElementById('activeSlotD2').textContent = '-';
       } else {
         document.getElementById('activeSlotD1').textContent = '0';
         document.getElementById('activeSlotLanche').textContent = '0';
