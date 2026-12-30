@@ -603,26 +603,26 @@
 
       const activeSlot = getActiveSlot();
       const slotData = SCHEDULE_DATA.find((r) => r.time === activeSlot);
-
-      // Total de agentes ativos na hora atual (respeitando início/fim de cada turno)
-      const { activeShifts, activeTotal } = getActiveShiftsNow(now);
-      const currentTotalAgents = activeTotal > 0 ? activeTotal : 0;
-
-      document.getElementById('totalAgentsDisplay').textContent = currentTotalAgents;
-      const subtextEl = document.getElementById('totalAgentsSubtext');
-      if (subtextEl) {
-        if (activeShifts.length > 0) {
-          const desc = activeShifts.map((s) => `${s.horario} (${s.agentes})`).join(' + ');
-          subtextEl.innerHTML = `Em turno agora: <span class="font-semibold text-slate-700 dark:text-slate-300">${desc}</span> • Dia: ${TOTAL_AGENTS}`;
-        } else {
-          subtextEl.innerHTML = `Fora do horário dos turnos • Dia: <span class="font-semibold text-slate-700 dark:text-slate-300">${TOTAL_AGENTS} agentes</span>`;
-        }
-      }
-
-      // Soma o total de agentes marcados manualmente na tabela
+      // Soma o total de agentes marcados manualmente na tabela e distribui por tipo (D1, Lanche, D2)
+      let confirmedD1 = 0;
+      let confirmedLanche = 0;
+      let confirmedD2 = 0;
       const totalConfirmed = SCHEDULE_DATA.reduce((acc, row) => {
         const maxTotal = getRowTotal(row);
         const val = Math.min(maxTotal, state.checkins[row.time] || 0);
+        if (val > 0) {
+          let rem = val;
+          const d1Count = Math.min(rem, row.d1);
+          confirmedD1 += d1Count;
+          rem -= d1Count;
+
+          const lancheCount = Math.min(rem, row.lanche);
+          confirmedLanche += lancheCount;
+          rem -= lancheCount;
+
+          const d2Count = Math.min(rem, row.d2);
+          confirmedD2 += d2Count;
+        }
         return acc + val;
       }, 0);
 
@@ -637,14 +637,14 @@
       document.getElementById('activeSlotTotal').textContent = inBreak;
       document.getElementById('activeSlotAvailable').textContent = available;
 
-      if (slotData && totalConfirmed === 0) {
+      if (totalConfirmed > 0) {
+        document.getElementById('activeSlotD1').textContent = confirmedD1;
+        document.getElementById('activeSlotLanche').textContent = confirmedLanche;
+        document.getElementById('activeSlotD2').textContent = confirmedD2;
+      } else if (slotData) {
         document.getElementById('activeSlotD1').textContent = slotData.d1;
         document.getElementById('activeSlotLanche').textContent = slotData.lanche;
         document.getElementById('activeSlotD2').textContent = slotData.d2;
-      } else if (totalConfirmed > 0) {
-        document.getElementById('activeSlotD1').textContent = '-';
-        document.getElementById('activeSlotLanche').textContent = '-';
-        document.getElementById('activeSlotD2').textContent = '-';
       } else {
         document.getElementById('activeSlotD1').textContent = '0';
         document.getElementById('activeSlotLanche').textContent = '0';
