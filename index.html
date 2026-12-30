@@ -222,6 +222,19 @@
             <input id="onlyWithBreaks" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
             Ocultar vazios
           </label>
+          <select id="groupFilter" class="ml-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">Todos os grupos</option>
+            <option value="G1">G1</option>
+            <option value="G2">G2</option>
+            <option value="G3">G3</option>
+            <option value="G4">G4</option>
+            <option value="G5">G5</option>
+            <option value="G6">G6</option>
+            <option value="G7">G7</option>
+            <option value="G8">G8</option>
+            <option value="G9">G9</option>
+            <option value="G10">G10</option>
+          </select>
         </div>
       </div>
 
@@ -285,15 +298,10 @@
       { horario: '12h-18h', agentes: 1, startHour: 12, endHour: 18 },
       { horario: '14h-20h', agentes: 23, startHour: 14, endHour: 20 },
     ];
-    const THEME_KEY = 'telemarketing_pausas_theme';
-    const CHECKINS_KEY = 'telemarketing_pausas_checkins';
-    // URL do seu Realtime Database no Firebase (sincronização em tempo real entre supervisores)
-    const FIREBASE_DB_URL = 'https://pausas-947d4-default-rtdb.firebaseio.com';
-    // =========================================================================
-    // 1. DADOS EXATOS EXTRAÍDOS DE Pausas.xlsx (fallback caso o fetch falhe)
-    // =========================================================================
+
+    // Base embutida de Pausas.xlsx (usada como fallback se ./Pausas.xlsx não estiver acessível)
     let SCHEDULE_DATA = [
-      // Manhã
+      // Manhã (09:00 - 13:50)
       { time: '09:00', period: 'morning', d1: 6, lanche: 0, d2: 0 },
       { time: '09:10', period: 'morning', d1: 6, lanche: 0, d2: 0 },
       { time: '09:20', period: 'morning', d1: 6, lanche: 0, d2: 0 },
@@ -324,7 +332,7 @@
       { time: '13:30', period: 'morning', d1: 1, lanche: 0, d2: 0 },
       { time: '13:40', period: 'morning', d1: 0, lanche: 1, d2: 0 },
       { time: '13:50', period: 'morning', d1: 0, lanche: 0, d2: 0 },
-      // Tarde
+      // Tarde (14:00 - 18:50)
       { time: '14:00', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
       { time: '14:10', period: 'afternoon', d1: 0, lanche: 0, d2: 1 },
       { time: '14:20', period: 'afternoon', d1: 0, lanche: 0, d2: 1 },
@@ -357,180 +365,254 @@
       { time: '18:50', period: 'afternoon', d1: 0, lanche: 0, d2: 5 },
     ];
 
-    // =========================================================================
-    // 1.1 CARREGAMENTO AUTOMÁTICO DE ./Pausas.xlsx (ideal para GitHub Pages)
-    // =========================================================================
+    function getActiveShiftsNow(now = new Date()) {
+      const hour = now.getHours();
+      const activeShifts = SHIFTS_DATA.filter((s) => hour >= s.startHour && hour < s.endHour);
+      const activeTotal = activeShifts.reduce((acc, s) => acc + s.agentes, 0);
+      return { activeShifts, activeTotal };
+    }
+
     function formatExcelTime(val) {
-      if (val === undefined || val === null || val === '') return null;
+      if (val == null || val === '') return null;
       if (typeof val === 'number') {
-        // No Excel, horários são frações do dia (0 < val < 1) ou datas seriais (parte fracionária)
-        const frac = val % 1;
-        if (val === 0 && frac === 0) return null;
-        const totalMinutes = Math.round(frac * 24 * 60);
+        const totalMinutes = Math.round(val * 24 * 60);
         const hh = String(Math.floor(totalMinutes / 60) % 24).padStart(2, '0');
         const mm = String(totalMinutes % 60).padStart(2, '0');
         return `${hh}:${mm}`;
       }
       const str = String(val).trim();
-      const match = str.match(/(\d{1,2}):(\d{2})/);
-      if (match) {
-        return `${match[1].padStart(2, '0')}:${match[2]}`;
-      }
+      const m = str.match(/^(\d{1,2}):(\d{2})/);
+      if (m) return `${m[1].padStart(2, '0')}:${m[2]}`;
       return null;
     }
 
-    function toInt(val) {
-      const n = parseInt(val, 10);
-      return Number.isFinite(n) && n > 0 ? n : 0;
-    }
-
-    function parseShiftRange(label) {
-      // Extrai hora inicial e final de textos como "8h - 14h", "08:00-14:00", "10h-16h"
-      const nums = String(label || '').match(/\d{1,2}/g);
-      if (nums && nums.length >= 2) {
-        return {
-          startHour: parseInt(nums[0], 10),
-          endHour: parseInt(nums[1], 10),
-        };
-      }
-      return { startHour: 0, endHour: 24 };
-    }
-
-    function getActiveShiftsNow(date = new Date()) {
-      const currentHour = date.getHours() + date.getMinutes() / 60;
-      const activeShifts = SHIFTS_DATA.filter(
-        (s) => currentHour >= s.startHour && currentHour < s.endHour
-      );
-      const activeTotal = activeShifts.reduce((acc, s) => acc + s.agentes, 0);
-      return { activeShifts, activeTotal };
-    }
-
-    function renderShiftsCard(shifts, total) {
-      document.getElementById('shiftsTotalBadge').textContent = `${total} total`;
-      const grid = document.getElementById('shiftsGrid');
-      if (grid && shifts.length > 0) {
-        grid.innerHTML = shifts
-          .map(
-            (s) => `
-            <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/70 rounded-lg px-2.5 py-1.5">
-              <span class="text-slate-600 dark:text-slate-300 font-medium">${s.horario}</span>
-              <span class="font-bold tabular-nums text-slate-900 dark:text-white">${s.agentes}</span>
-            </div>`
-          )
-          .join('');
-      }
-    }
-
     async function loadExcelFromRepo() {
-      if (typeof XLSX === 'undefined') return;
       try {
-        // Cache-busting (?v=...) garante que o navegador busque a versão nova após subir no GitHub
-        const response = await fetch(`./Pausas.xlsx?v=${Date.now()}`, { cache: 'no-store' });
-        if (!response.ok) return;
+        if (typeof XLSX === 'undefined') return;
+        const res = await fetch(`./Pausas.xlsx?v=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const buf = await res.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null });
 
-        const buffer = await response.arrayBuffer();
-        const workbook = XLSX.read(buffer, { type: 'array' });
-        const sheet = workbook.Sheets[workbook.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' });
-
-        // Descobre automaticamente a linha do cabeçalho "Período" e as colunas
         let headerRowIdx = -1;
-        let turnoCol = 2;
-        let agentesCol = 3;
-        const periodoCols = [];
-
+        let mCol = -1;
+        let aCol = -1;
         for (let r = 0; r < rows.length; r++) {
           const row = rows[r] || [];
-          const foundPeriods = [];
-          for (let c = 0; c < row.length; c++) {
-            const cell = String(row[c] || '').trim().toLowerCase();
-            if (cell === 'período' || cell === 'periodo') {
-              foundPeriods.push(c);
+          const pCols = [];
+          row.forEach((cell, c) => {
+            if (typeof cell === 'string' && cell.toLowerCase().includes('período')) {
+              pCols.push(c);
             }
-            if (cell.includes('horário de entrada') || cell.includes('horario de entrada')) {
-              turnoCol = c;
-            }
-            if (cell.includes('total de agentes')) {
-              agentesCol = c;
-            }
-          }
-          if (foundPeriods.length > 0) {
+          });
+          if (pCols.length >= 2) {
             headerRowIdx = r;
-            periodoCols.push(...foundPeriods);
+            mCol = pCols[0];
+            aCol = pCols[1];
             break;
           }
         }
+        if (headerRowIdx === -1) return;
 
-        const startRow = headerRowIdx >= 0 ? headerRowIdx + 2 : 9;
-        const mCol = periodoCols[0] !== undefined ? periodoCols[0] : 5;
-        const aCol = periodoCols[1] !== undefined ? periodoCols[1] : 10;
-
-        const parsedSchedule = [];
-        const parsedShifts = [];
-
-        for (let r = startRow; r < rows.length; r++) {
+        const morningRows = [];
+        const afternoonRows = [];
+        for (let r = headerRowIdx + 2; r < rows.length; r++) {
           const row = rows[r] || [];
-
-          // Turno
-          const turnoLabel = String(row[turnoCol] || '').trim();
-          const turnoQtd = toInt(row[agentesCol]);
-          if (turnoLabel && turnoQtd > 0) {
-            const range = parseShiftRange(turnoLabel);
-            parsedShifts.push({
-              horario: turnoLabel.replace(/\s+/g, ''),
-              agentes: turnoQtd,
-              startHour: range.startHour,
-              endHour: range.endHour,
-            });
-          }
-
-          // Bloco Manhã
           const mTime = formatExcelTime(row[mCol]);
           if (mTime && mTime !== '00:00') {
-            parsedSchedule.push({
+            morningRows.push({
               time: mTime,
               period: 'morning',
-              d1: toInt(row[mCol + 1]),
-              lanche: toInt(row[mCol + 2]),
-              d2: toInt(row[mCol + 3]),
+              d1: Number(row[mCol + 1]) || 0,
+              lanche: Number(row[mCol + 2]) || 0,
+              d2: Number(row[mCol + 3]) || 0,
             });
           }
-
-          // Bloco Tarde
           const aTime = formatExcelTime(row[aCol]);
           if (aTime && aTime !== '00:00') {
-            parsedSchedule.push({
+            afternoonRows.push({
               time: aTime,
               period: 'afternoon',
-              d1: toInt(row[aCol + 1]),
-              lanche: toInt(row[aCol + 2]),
-              d2: toInt(row[aCol + 3]),
+              d1: Number(row[aCol + 1]) || 0,
+              lanche: Number(row[aCol + 2]) || 0,
+              d2: Number(row[aCol + 3]) || 0,
             });
           }
         }
 
-        if (parsedSchedule.length > 0) {
-          parsedSchedule.sort((a, b) => a.time.localeCompare(b.time));
-          SCHEDULE_DATA = parsedSchedule;
+        const combined = [...morningRows, ...afternoonRows];
+        if (combined.length > 0) {
+          SCHEDULE_DATA = combined;
+          assignAgentsToSchedule();
+          updateClockAndActiveKPI();
+          renderTable();
+          renderChart();
         }
-        if (parsedShifts.length > 0) {
-          SHIFTS_DATA = parsedShifts;
-          TOTAL_AGENTS = parsedShifts.reduce((acc, s) => acc + s.agentes, 0);
-          renderShiftsCard(parsedShifts, TOTAL_AGENTS);
-        }
-
-        updateClockAndActiveKPI();
-        renderTable();
-        renderChart();
       } catch (err) {
-        console.warn('Usando dados embutidos (não foi possível carregar ./Pausas.xlsx):', err);
+        console.warn('Usando dados embutidos (fallback):', err);
       }
+    }
+
+    const THEME_KEY = 'telemarketing_pausas_theme';
+    const CHECKINS_KEY = 'telemarketing_pausas_checkins';
+    // URL do seu Realtime Database no Firebase (sincronização em tempo real entre supervisores)
+    const FIREBASE_DB_URL = 'https://pausas-947d4-default-rtdb.firebaseio.com';
+    // =========================================================================
+    // 1.2 EQUIPES E AGENTES (EXTRAÍDO DE Grupos.jpg — G1 a G10)
+    // =========================================================================
+    const AGENTS_BY_GROUP = [
+      // Manhã (M1 a M29)
+      { code: 'M1',  name: 'Carla Cristina Correia de Oliveira', group: 'G1',  shift: 'morning' },
+      { code: 'M2',  name: 'Thaynara Magalhães Monteiro',        group: 'G1',  shift: 'morning' },
+      { code: 'M3',  name: 'Marina Almeida Ferreira',            group: 'G1',  shift: 'morning' },
+      { code: 'M4',  name: 'Janaína Sabina Lopes da Silva',      group: 'G2',  shift: 'morning' },
+      { code: 'M5',  name: 'Eleuza Carvalho da Silva',           group: 'G2',  shift: 'morning' },
+      { code: 'M6',  name: 'João Victor de A. dos Santos',       group: 'G2',  shift: 'morning' },
+      { code: 'M7',  name: 'Gleiciany Rayany Oliveira da Silva', group: 'G3',  shift: 'morning' },
+      { code: 'M8',  name: 'Raquel Vilela Valentim',             group: 'G3',  shift: 'morning' },
+      { code: 'M9',  name: 'Pollyana dos Santos Silva',          group: 'G3',  shift: 'morning' },
+      { code: 'M10', name: 'Vilany Silva Ferreira',              group: 'G4',  shift: 'morning' },
+      { code: 'M11', name: 'Luciana de Oliveira Vasconcelos',    group: 'G4',  shift: 'morning' },
+      { code: 'M12', name: 'Karina Santana Ribeiro Fernandes',   group: 'G4',  shift: 'morning' },
+      { code: 'M13', name: 'Cheila Rodrigues dos Reis',          group: 'G5',  shift: 'morning' },
+      { code: 'M14', name: 'Beatriz Catuiba da Silva',           group: 'G5',  shift: 'morning' },
+      { code: 'M15', name: 'Andressa Fernandes',                 group: 'G5',  shift: 'morning' },
+      { code: 'M16', name: 'Grazielle Rodrigues da Silva',       group: 'G6',  shift: 'morning' },
+      { code: 'M17', name: 'Claudia Cristina da Costa',          group: 'G6',  shift: 'morning' },
+      { code: 'M18', name: 'Rute Maria da Silva',                group: 'G6',  shift: 'morning' },
+      { code: 'M19', name: 'Cristiane Alves da Mota',            group: 'G7',  shift: 'morning' },
+      { code: 'M20', name: 'Antonia Sebastiao da Costa',         group: 'G7',  shift: 'morning' },
+      { code: 'M21', name: 'Patricia Sousa Carvalho da Silva',   group: 'G7',  shift: 'morning' },
+      { code: 'M22', name: 'Gisele da Silva Souza',              group: 'G8',  shift: 'morning' },
+      { code: 'M23', name: 'Maria Elidiane dos Santos',          group: 'G8',  shift: 'morning' },
+      { code: 'M24', name: 'Juliana de Oliveira Santos',         group: 'G8',  shift: 'morning' },
+      { code: 'M25', name: 'Aelso Alencar Silva',                group: 'G9',  shift: 'morning' },
+      { code: 'M26', name: 'Denise Vila Verde Belém',            group: 'G9',  shift: 'morning' },
+      { code: 'M27', name: 'Laisa Ferreira de Castro',           group: 'G10', shift: 'morning' },
+      { code: 'M28', name: 'Juliana Pereira de Carvalho',        group: 'G10', shift: 'morning' },
+      { code: 'M29', name: 'Claudio Henrique Dominges Diniz',    group: 'G10', shift: 'morning' },
+      // Tarde (V1 a V27)
+      { code: 'V1',  name: 'Igor de Souza Rocha',                group: 'G1',  shift: 'afternoon' },
+      { code: 'V2',  name: 'Tallyta Pereira Santos',             group: 'G1',  shift: 'afternoon' },
+      { code: 'V3',  name: 'Pedro Paulo Santos Paixao',          group: 'G1',  shift: 'afternoon' },
+      { code: 'V4',  name: 'Luciene Amador da Silva',            group: 'G2',  shift: 'afternoon' },
+      { code: 'V5',  name: 'Naiara de Azevedo Silva',            group: 'G2',  shift: 'afternoon' },
+      { code: 'V6',  name: 'Mariuza de Deus Filho',              group: 'G2',  shift: 'afternoon' },
+      { code: 'V7',  name: 'Jessika Silva Leite',                group: 'G3',  shift: 'afternoon' },
+      { code: 'V8',  name: 'Maria Emilia Dias dos Santos',       group: 'G3',  shift: 'afternoon' },
+      { code: 'V9',  name: 'Wanessa Karinne Bento',              group: 'G3',  shift: 'afternoon' },
+      { code: 'V10', name: 'Marcos Miranda de Sousa',            group: 'G4',  shift: 'afternoon' },
+      { code: 'V11', name: 'Gabriella Caetano da S. Amorim',     group: 'G4',  shift: 'afternoon' },
+      { code: 'V12', name: 'Karoline Joyce Ferreira Araujo',     group: 'G4',  shift: 'afternoon' },
+      { code: 'V13', name: 'Tauana Quele de Oliveira Dias',      group: 'G5',  shift: 'afternoon' },
+      { code: 'V14', name: 'Enaldo Augusto Sousa Nunes',         group: 'G5',  shift: 'afternoon' },
+      { code: 'V15', name: 'Maria da Penha Pereira de Araujo',   group: 'G5',  shift: 'afternoon' },
+      { code: 'V16', name: 'Ana Cristina De Sousa Rosa Silva',   group: 'G6',  shift: 'afternoon' },
+      { code: 'V17', name: 'Bruna Rodrigues Batista',            group: 'G6',  shift: 'afternoon' },
+      { code: 'V18', name: 'Kessia do Carmo Neves',              group: 'G6',  shift: 'afternoon' },
+      { code: 'V19', name: 'Isabela Barreiros Cunha Franco',     group: 'G7',  shift: 'afternoon' },
+      { code: 'V20', name: 'Leonardo Costa Lima',                group: 'G7',  shift: 'afternoon' },
+      { code: 'V21', name: 'Sula de Andrade Gonçalves Martins',  group: 'G7',  shift: 'afternoon' },
+      { code: 'V22', name: 'Gabriel Araujo Agra',                group: 'G8',  shift: 'afternoon' },
+      { code: 'V23', name: 'Lucas da Silva Chagas',              group: 'G8',  shift: 'afternoon' },
+      { code: 'V24', name: 'Vanessa Guimaraes Oliveira Chagas',  group: 'G8',  shift: 'afternoon' },
+      { code: 'V25', name: 'Dayane Santos Da Silva',             group: 'G9',  shift: 'afternoon' },
+      { code: 'V26', name: 'Thais Marques da Silva',             group: 'G9',  shift: 'afternoon' },
+      { code: 'V27', name: 'Marcos Leandro de Souza Costa',      group: 'G9',  shift: 'afternoon' },
+    ];
+
+    function shortName(fullName) {
+      const parts = fullName.trim().split(/\s+/);
+      if (parts.length <= 2) return fullName;
+      return `${parts[0]} ${parts[1]}`;
+    }
+
+    // Ordena os agentes intercalando os grupos (G1, G2, G3... G10, G1, G2...) para nunca acumular no mesmo horário
+    function buildRoundRobinPool(shift) {
+      const list = AGENTS_BY_GROUP.filter((a) => a.shift === shift);
+      const groups = {};
+      list.forEach((a) => {
+        if (!groups[a.group]) groups[a.group] = [];
+        groups[a.group].push(a);
+      });
+      const groupKeys = Object.keys(groups).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+      const result = [];
+      let added = true;
+      while (added) {
+        added = false;
+        for (const g of groupKeys) {
+          if (groups[g].length > 0) {
+            result.push(groups[g].shift());
+            added = true;
+          }
+        }
+      }
+      return result;
+    }
+
+    // Gera a atribuição de agentes por horário e por tipo de pausa (1 agente por grupo por slot)
+    let ASSIGNMENTS = {};
+    function assignAgentsToSchedule() {
+      ASSIGNMENTS = {};
+      const pools = {
+        morning: {
+          d1: buildRoundRobinPool('morning'),
+          lanche: buildRoundRobinPool('morning'),
+          d2: buildRoundRobinPool('morning'),
+        },
+        afternoon: {
+          d1: buildRoundRobinPool('afternoon'),
+          lanche: buildRoundRobinPool('afternoon'),
+          d2: buildRoundRobinPool('afternoon'),
+        },
+      };
+      const cursors = {
+        morning: { d1: 0, lanche: 0, d2: 0 },
+        afternoon: { d1: 0, lanche: 0, d2: 0 },
+      };
+
+      const pickForSlot = (shift, type, count, usedGroupsInSlot) => {
+        const pool = pools[shift][type];
+        if (!pool || pool.length === 0 || count <= 0) return [];
+        const picked = [];
+        // 1ª passada: prioriza grupos que ainda NÃO estão em pausa neste horário
+        let tries = 0;
+        while (picked.length < count && tries < pool.length * 2) {
+          const candidate = pool[cursors[shift][type] % pool.length];
+          cursors[shift][type]++;
+          tries++;
+          if (!usedGroupsInSlot.has(candidate.group)) {
+            usedGroupsInSlot.add(candidate.group);
+            picked.push(candidate);
+          }
+        }
+        // 2ª passada (só se o slot tiver mais pessoas que grupos disponíveis)
+        while (picked.length < count) {
+          const candidate = pool[cursors[shift][type] % pool.length];
+          cursors[shift][type]++;
+          picked.push(candidate);
+        }
+        return picked;
+      };
+
+      SCHEDULE_DATA.forEach((row) => {
+        const shift = row.period === 'afternoon' ? 'afternoon' : 'morning';
+        const usedGroupsInSlot = new Set();
+        ASSIGNMENTS[row.time] = {
+          d1: pickForSlot(shift, 'd1', row.d1, usedGroupsInSlot),
+          lanche: pickForSlot(shift, 'lanche', row.lanche, usedGroupsInSlot),
+          d2: pickForSlot(shift, 'd2', row.d2, usedGroupsInSlot),
+        };
+      });
     }
 
     // Estado da aplicação
     let state = {
       periodFilter: 'all',
       typeFilter: 'all',
+      groupFilter: 'all',
       onlyWithBreaks: false,
       checkins: loadCheckins(),
     };
@@ -577,11 +659,13 @@
         if (JSON.stringify(remote) !== JSON.stringify(state.checkins)) {
           state.checkins = remote;
           saveCheckins();
+          assignAgentsToSchedule();
           renderTable();
           updateClockAndActiveKPI();
+          renderChart();
         }
-      } catch (e) {
-        // Mantém os dados locais caso fique sem internet temporariamente
+      } catch (err) {
+        console.warn('Erro ao buscar pausas da nuvem:', err);
       }
     }
 
@@ -703,11 +787,31 @@
     // =========================================================================
     // 4. RENDERIZAÇÃO DA TABELA
     // =========================================================================
-    function badgeCell(count, colorClasses) {
+    function badgeCell(count, colorClasses, agents = []) {
       if (count === 0) {
         return `<span class="text-slate-300 dark:text-slate-700 font-medium">—</span>`;
       }
-      return `<span class="inline-flex items-center justify-center min-w-[2rem] px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums ${colorClasses}">${count}</span>`;
+      const namesHtml =
+        agents && agents.length > 0
+          ? `<div class="mt-1.5 flex flex-col gap-1 items-center">
+              ${agents
+                .map((a) => {
+                  const highlight =
+                    state.groupFilter !== 'all' && a.group === state.groupFilter
+                      ? 'ring-2 ring-indigo-500 font-bold'
+                      : '';
+                  return `<span title="${a.code} - ${a.name} (${a.group})" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] text-slate-700 dark:text-slate-200 whitespace-nowrap ${highlight}">
+                    <strong class="text-indigo-600 dark:text-indigo-400">${a.group}</strong>
+                    <span>${shortName(a.name)}</span>
+                  </span>`;
+                })
+                .join('')}
+            </div>`
+          : '';
+      return `<div class="flex flex-col items-center">
+        <span class="inline-flex items-center justify-center min-w-[2rem] px-2 py-0.5 rounded-lg text-xs font-bold tabular-nums ${colorClasses}">${count}</span>
+        ${namesHtml}
+      </div>`;
     }
 
     function renderTable() {
@@ -720,6 +824,15 @@
         if (state.typeFilter === 'lanche' && row.lanche === 0) return false;
         if (state.typeFilter === 'd2' && row.d2 === 0) return false;
         if (state.onlyWithBreaks && getRowTotal(row) === 0) return false;
+        if (state.groupFilter !== 'all') {
+          const slotAssign = ASSIGNMENTS[row.time];
+          if (!slotAssign) return false;
+          const hasGroup =
+            slotAssign.d1.some((a) => a.group === state.groupFilter) ||
+            slotAssign.lanche.some((a) => a.group === state.groupFilter) ||
+            slotAssign.d2.some((a) => a.group === state.groupFilter);
+          if (!hasGroup) return false;
+        }
         return true;
       });
 
@@ -739,7 +852,7 @@
           const isCurrent = row.time === activeSlot;
           const confirmed = Math.min(total, state.checkins[row.time] || 0);
           const isComplete = total > 0 && confirmed >= total;
-
+          const slotAssign = ASSIGNMENTS[row.time] || { d1: [], lanche: [], d2: [] };
           let rowClass = 'transition-colors hover:bg-slate-50/90 dark:hover:bg-slate-800/50';
           if (isCurrent) {
             rowClass =
@@ -784,29 +897,25 @@
 
           return `
             <tr class="${rowClass}" data-slot="${row.time}">
-              <td class="px-5 py-3 font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap">
+              <td class="px-5 py-3 font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap align-top">
                 <div class="flex items-center gap-2">
                   <span>${row.time}</span>
-                  ${
-                    isCurrent
-                      ? `<span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-indigo-600 text-white">Atual</span>`
-                      : ''
-                  }
+                  ${isCurrent ? '<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">AGORA</span>' : ''}
                 </div>
               </td>
-              <td class="px-4 py-3 text-center">
-                ${badgeCell(row.d1, 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300')}
+              <td class="px-4 py-3 text-center align-top">
+                ${badgeCell(row.d1, 'bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300', slotAssign.d1)}
               </td>
-              <td class="px-4 py-3 text-center">
-                ${badgeCell(row.lanche, 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300')}
+              <td class="px-4 py-3 text-center align-top">
+                ${badgeCell(row.lanche, 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300', slotAssign.lanche)}
               </td>
-              <td class="px-4 py-3 text-center">
-                ${badgeCell(row.d2, 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300')}
+              <td class="px-4 py-3 text-center align-top">
+                ${badgeCell(row.d2, 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300', slotAssign.d2)}
               </td>
-              <td class="px-4 py-3 text-center font-extrabold tabular-nums text-slate-800 dark:text-slate-100">
+              <td class="px-4 py-3 text-center font-extrabold tabular-nums text-slate-800 dark:text-slate-100 align-top">
                 ${total > 0 ? total : '<span class="text-slate-300 dark:text-slate-700 font-normal">0</span>'}
               </td>
-              <td class="px-5 py-3 text-center whitespace-nowrap">
+              <td class="px-5 py-3 text-center whitespace-nowrap align-top">
                 ${controlHtml}
               </td>
             </tr>`;
@@ -961,6 +1070,15 @@
         state.onlyWithBreaks = e.target.checked;
         renderTable();
       });
+
+      // Filtro por grupo (G1 a G10)
+      const groupFilterEl = document.getElementById('groupFilter');
+      if (groupFilterEl) {
+        groupFilterEl.addEventListener('change', (e) => {
+          state.groupFilter = e.target.value;
+          renderTable();
+        });
+      }
     }
 
     function initResetModal() {
@@ -988,6 +1106,7 @@
     document.addEventListener('DOMContentLoaded', () => {
       initTheme();
       initFilters();
+      assignAgentsToSchedule();
       updateClockAndActiveKPI();
       renderTable();
       renderChart();
