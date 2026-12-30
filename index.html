@@ -700,60 +700,91 @@
       updateClockAndActiveKPI();
     }
 
-    function getCurrentSlotString() {
+    function getRowTotal(row) {
+      return (row.d1 || 0) + (row.lanche || 0) + (row.d2 || 0);
+    }
+
+    function getActiveSlot() {
       const now = new Date();
       const hh = String(now.getHours()).padStart(2, '0');
       const mm = String(Math.floor(now.getMinutes() / 10) * 10).padStart(2, '0');
       return `${hh}:${mm}`;
     }
 
-    function getActiveSlot() {
-      return getCurrentSlotString();
-    }
-
-    function getRowTotal(row) {
-      return row.d1 + row.lanche + row.d2;
-    }
-
-    // Exporta toda a escala distribuída por nomes e grupos para um arquivo .xlsx
+    // Exporta toda a escala no formato da imagem (por agente, com Segunda a Sexta e Sábado)
     function exportScheduleToExcel() {
       if (typeof XLSX === 'undefined') return;
 
-      const formatList = (arr) =>
-        arr && arr.length > 0
-          ? arr.map((a) => `[${a.group}] ${a.code} - ${a.name}`).join('; ')
-          : '';
+      // Mapeia os horários atribuídos (d1, lanche, d2) para cada agente pelo código
+      const agentBreaks = {};
+      AGENTS_BY_GROUP.forEach((a) => {
+        agentBreaks[a.code] = { d1: [], lanche: [], d2: [] };
+      });
 
-      const sheetData = SCHEDULE_DATA.map((row) => {
+      SCHEDULE_DATA.forEach((row) => {
         const assign = ASSIGNMENTS[row.time] || { d1: [], lanche: [], d2: [] };
-        return {
-          'Período': row.time,
-          'Turno': row.period === 'afternoon' ? 'Tarde' : 'Manhã',
-          'Qtd Descanso 1': row.d1,
-          'Agentes Descanso 1 (10m)': formatList(assign.d1),
-          'Qtd Lanche': row.lanche,
-          'Agentes Lanche (20m)': formatList(assign.lanche),
-          'Qtd Descanso 2': row.d2,
-          'Agentes Descanso 2 (10m)': formatList(assign.d2),
-          'Total do Slot': getRowTotal(row),
-          'Confirmados (Supervisão)': state.checkins[row.time] || 0,
-        };
+        assign.d1.forEach((a) => {
+          if (agentBreaks[a.code]) agentBreaks[a.code].d1.push(row.time);
+        });
+        assign.lanche.forEach((a) => {
+          if (agentBreaks[a.code]) agentBreaks[a.code].lanche.push(row.time);
+        });
+        assign.d2.forEach((a) => {
+          if (agentBreaks[a.code]) agentBreaks[a.code].d2.push(row.time);
+        });
+      });
+
+      // Cabeçalhos exatamente como na imagem de referência
+      const aoa = [
+        ['-', 'Nome', 'Supervisor', 'Segunda a Sexta', '', '', 'Sábado', '', ''],
+        ['', '', '', 'Pausa 10', 'Pausa 20', 'Pausa 10', 'Pausa 10', 'Pausa 20', 'Pausa 10'],
+      ];
+
+      // Uma linha por agente com os respectivos horários de pausa
+      AGENTS_BY_GROUP.forEach((agent, idx) => {
+        const b = agentBreaks[agent.code] || { d1: [], lanche: [], d2: [] };
+        const p10_1 = b.d1[0] || '';
+        const p20 = b.lanche[0] || '';
+        const p10_2 = b.d2[0] || '';
+
+        aoa.push([
+          idx + 1,
+          agent.name,
+          agent.group, // Grupo (G1–G10) na coluna Supervisor para fácil preenchimento
+          p10_1,
+          p20,
+          p10_2,
+          '', // Sábado - Pausa 10 (preencher se houver escala diferente)
+          '', // Sábado - Pausa 20
+          '', // Sábado - Pausa 10
+        ]);
       });
 
       const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.json_to_sheet(sheetData);
-      ws['!cols'] = [
-        { wch: 10 },
-        { wch: 10 },
-        { wch: 15 },
-        { wch: 55 },
-        { wch: 12 },
-        { wch: 55 },
-        { wch: 15 },
-        { wch: 55 },
-        { wch: 14 },
-        { wch: 24 },
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+      // Mesclagens de cabeçalho iguais à imagem
+      ws['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 1, c: 0 } }, // -
+        { s: { r: 0, c: 1 }, e: { r: 1, c: 1 } }, // Nome
+        { s: { r: 0, c: 2 }, e: { r: 1, c: 2 } }, // Supervisor
+        { s: { r: 0, c: 3 }, e: { r: 0, c: 5 } }, // Segunda a Sexta
+        { s: { r: 0, c: 6 }, e: { r: 0, c: 8 } }, // Sábado
       ];
+
+      // Largura das colunas
+      ws['!cols'] = [
+        { wch: 5 },  // -
+        { wch: 38 }, // Nome
+        { wch: 16 }, // Supervisor / Grupo
+        { wch: 11 }, // Pausa 10
+        { wch: 11 }, // Pausa 20
+        { wch: 11 }, // Pausa 10
+        { wch: 11 }, // Pausa 10 (Sábado)
+        { wch: 11 }, // Pausa 20 (Sábado)
+        { wch: 11 }, // Pausa 10 (Sábado)
+      ];
+
       XLSX.utils.book_append_sheet(wb, ws, 'Escala de Pausas N1');
       XLSX.writeFile(wb, 'Escala_de_Pausas_N1.xlsx');
     }
