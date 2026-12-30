@@ -601,6 +601,25 @@
       const ss = String(now.getSeconds()).padStart(2, '0');
       document.getElementById('liveClock').textContent = `${hh}:${mm}:${ss}`;
 
+      // Calcula os agentes ativos na hora atual com base nos turnos
+      const { activeShifts, activeTotal } = getActiveShiftsNow(now);
+      const currentTotalAgents = activeTotal;
+
+      const totalAgentsEl = document.getElementById('totalAgentsDisplay');
+      if (totalAgentsEl) {
+        totalAgentsEl.textContent = currentTotalAgents;
+      }
+
+      const subtextEl = document.getElementById('totalAgentsSubtext');
+      if (subtextEl) {
+        if (activeShifts.length > 0) {
+          const desc = activeShifts.map((s) => `${s.horario} (${s.agentes})`).join(' + ');
+          subtextEl.innerHTML = `Em turno agora: <span class="font-semibold text-slate-700 dark:text-slate-300">${desc}</span> • Dia: ${TOTAL_AGENTS}`;
+        } else {
+          subtextEl.innerHTML = `Fora do horário de turno • Total do dia: <span class="font-semibold text-slate-700 dark:text-slate-300">${TOTAL_AGENTS}</span>.`;
+        }
+      }
+
       const activeSlot = getActiveSlot();
       const slotData = SCHEDULE_DATA.find((r) => r.time === activeSlot);
       // Soma o total de agentes marcados manualmente na tabela e distribui por tipo (D1, Lanche, D2)
