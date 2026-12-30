@@ -287,6 +287,8 @@
     ];
     const THEME_KEY = 'telemarketing_pausas_theme';
     const CHECKINS_KEY = 'telemarketing_pausas_checkins';
+    // URL do seu Realtime Database no Firebase (sincronização em tempo real entre supervisores)
+    const FIREBASE_DB_URL = 'https://pausas-947d4-default-rtdb.firebaseio.com';
     // =========================================================================
     // 1. DADOS EXATOS EXTRAÍDOS DE Pausas.xlsx (fallback caso o fetch falhe)
     // =========================================================================
@@ -552,28 +554,55 @@
       }
     }
 
+    // Envia a alteração de um único slot para o Firebase Realtime Database
+    async function syncSlotToCloud(slot, value) {
+      try {
+        await fetch(`${FIREBASE_DB_URL}/checkins/${encodeURIComponent(slot)}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(value),
+        });
+      } catch (e) {
+        console.warn('Erro ao sincronizar com a nuvem:', e);
+      }
+    }
+
+    // Escuta alterações feitas por outros supervisores em tempo real (a cada 2s)
+    async function fetchCloudCheckins() {
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}/checkins.json?v=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const remote = data && typeof data === 'object' ? data : {};
+        if (JSON.stringify(remote) !== JSON.stringify(state.checkins)) {
+          state.checkins = remote;
+          saveCheckins();
+          renderTable();
+          updateClockAndActiveKPI();
+        }
+      } catch (e) {
+        // Mantém os dados locais caso fique sem internet temporariamente
+      }
+    }
+
     function adjustCheckin(slot, delta, maxTotal) {
       const current = state.checkins[slot] || 0;
       const next = Math.max(0, Math.min(maxTotal, current + delta));
       state.checkins[slot] = next;
       saveCheckins();
+      syncSlotToCloud(slot, next);
       renderTable();
       updateClockAndActiveKPI();
     }
 
     function toggleAllSlotCheckin(slot, maxTotal) {
       const current = state.checkins[slot] || 0;
-      state.checkins[slot] = current >= maxTotal ? 0 : maxTotal;
+      const next = current >= maxTotal ? 0 : maxTotal;
+      state.checkins[slot] = next;
       saveCheckins();
+      syncSlotToCloud(slot, next);
       renderTable();
       updateClockAndActiveKPI();
-    }
-
-    function toggleAllSlotCheckin(slot, maxTotal) {
-      const current = state.checkins[slot] || 0;
-      state.checkins[slot] = current >= maxTotal ? 0 : maxTotal;
-      saveCheckins();
-      renderTable();
     }
 
     function getCurrentSlotString() {
@@ -964,6 +993,9 @@
       renderChart();
       // Tenta ler ./Pausas.xlsx automaticamente quando hospedado (ex: GitHub Pages)
       loadExcelFromRepo();
+      // Sincroniza as pausas da supervisão em tempo real com o Firebase
+      fetchCloudCheckins();
+      setInterval(fetchCloudCheckins, 2000);
 
       setInterval(() => {
         const prevSlot = document.getElementById('activeSlotLabel').textContent;
