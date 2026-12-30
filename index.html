@@ -482,6 +482,18 @@
             });
           }
 
+          // Bloco Manhã
+          const mTime = formatExcelTime(row[mCol]);
+          if (mTime && mTime !== '00:00') {
+            parsedSchedule.push({
+              time: mTime,
+              period: 'morning',
+              d1: toInt(row[mCol + 1]),
+              lanche: toInt(row[mCol + 2]),
+              d2: toInt(row[mCol + 3]),
+            });
+          }
+
           // Bloco Tarde
           const aTime = formatExcelTime(row[aCol]);
           if (aTime && aTime !== '00:00') {
