@@ -118,7 +118,7 @@
             </svg>
           </span>
         </div>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-4">
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-4" id="totalAgentsSubtext">
           Operação ativa distribuída em <span class="font-semibold text-slate-700 dark:text-slate-300">4 turnos</span>.
         </p>
       </div>
@@ -279,6 +279,12 @@
 
   <script>
     let TOTAL_AGENTS = 53;
+    let SHIFTS_DATA = [
+      { horario: '8h-14h', agentes: 26, startHour: 8, endHour: 14 },
+      { horario: '10h-16h', agentes: 3, startHour: 10, endHour: 16 },
+      { horario: '12h-18h', agentes: 1, startHour: 12, endHour: 18 },
+      { horario: '14h-20h', agentes: 23, startHour: 14, endHour: 20 },
+    ];
     const THEME_KEY = 'telemarketing_pausas_theme';
     const CHECKINS_KEY = 'telemarketing_pausas_checkins';
     // =========================================================================
@@ -376,8 +382,28 @@
       return Number.isFinite(n) && n > 0 ? n : 0;
     }
 
+    function parseShiftRange(label) {
+      // Extrai hora inicial e final de textos como "8h - 14h", "08:00-14:00", "10h-16h"
+      const nums = String(label || '').match(/\d{1,2}/g);
+      if (nums && nums.length >= 2) {
+        return {
+          startHour: parseInt(nums[0], 10),
+          endHour: parseInt(nums[1], 10),
+        };
+      }
+      return { startHour: 0, endHour: 24 };
+    }
+
+    function getActiveShiftsNow(date = new Date()) {
+      const currentHour = date.getHours() + date.getMinutes() / 60;
+      const activeShifts = SHIFTS_DATA.filter(
+        (s) => currentHour >= s.startHour && currentHour < s.endHour
+      );
+      const activeTotal = activeShifts.reduce((acc, s) => acc + s.agentes, 0);
+      return { activeShifts, activeTotal };
+    }
+
     function renderShiftsCard(shifts, total) {
-      document.getElementById('totalAgentsDisplay').textContent = total;
       document.getElementById('shiftsTotalBadge').textContent = `${total} total`;
       const grid = document.getElementById('shiftsGrid');
       if (grid && shifts.length > 0) {
@@ -447,18 +473,12 @@
           const turnoLabel = String(row[turnoCol] || '').trim();
           const turnoQtd = toInt(row[agentesCol]);
           if (turnoLabel && turnoQtd > 0) {
-            parsedShifts.push({ horario: turnoLabel.replace(/\s+/g, ''), agentes: turnoQtd });
-          }
-
-          // Bloco Manhã
-          const mTime = formatExcelTime(row[mCol]);
-          if (mTime && mTime !== '00:00') {
-            parsedSchedule.push({
-              time: mTime,
-              period: 'morning',
-              d1: toInt(row[mCol + 1]),
-              lanche: toInt(row[mCol + 2]),
-              d2: toInt(row[mCol + 3]),
+            const range = parseShiftRange(turnoLabel);
+            parsedShifts.push({
+              horario: turnoLabel.replace(/\s+/g, ''),
+              agentes: turnoQtd,
+              startHour: range.startHour,
+              endHour: range.endHour,
             });
           }
 
@@ -480,6 +500,7 @@
           SCHEDULE_DATA = parsedSchedule;
         }
         if (parsedShifts.length > 0) {
+          SHIFTS_DATA = parsedShifts;
           TOTAL_AGENTS = parsedShifts.reduce((acc, s) => acc + s.agentes, 0);
           renderShiftsCard(parsedShifts, TOTAL_AGENTS);
         }
@@ -571,6 +592,21 @@
       const activeSlot = getActiveSlot();
       const slotData = SCHEDULE_DATA.find((r) => r.time === activeSlot);
 
+      // Total de agentes ativos na hora atual (respeitando início/fim de cada turno)
+      const { activeShifts, activeTotal } = getActiveShiftsNow(now);
+      const currentTotalAgents = activeTotal > 0 ? activeTotal : 0;
+
+      document.getElementById('totalAgentsDisplay').textContent = currentTotalAgents;
+      const subtextEl = document.getElementById('totalAgentsSubtext');
+      if (subtextEl) {
+        if (activeShifts.length > 0) {
+          const desc = activeShifts.map((s) => `${s.horario} (${s.agentes})`).join(' + ');
+          subtextEl.innerHTML = `Em turno agora: <span class="font-semibold text-slate-700 dark:text-slate-300">${desc}</span> • Dia: ${TOTAL_AGENTS}`;
+        } else {
+          subtextEl.innerHTML = `Fora do horário dos turnos • Dia: <span class="font-semibold text-slate-700 dark:text-slate-300">${TOTAL_AGENTS} agentes</span>`;
+        }
+      }
+
       // Soma o total de agentes marcados manualmente na tabela
       const totalConfirmed = SCHEDULE_DATA.reduce((acc, row) => {
         const maxTotal = getRowTotal(row);
@@ -584,7 +620,7 @@
         totalConfirmed > 0 ? 'Confirmado' : 'Ao vivo';
 
       const inBreak = totalConfirmed > 0 ? totalConfirmed : (slotData ? getRowTotal(slotData) : 0);
-      const available = Math.max(0, TOTAL_AGENTS - inBreak);
+      const available = Math.max(0, currentTotalAgents - inBreak);
 
       document.getElementById('activeSlotTotal').textContent = inBreak;
       document.getElementById('activeSlotAvailable').textContent = available;
