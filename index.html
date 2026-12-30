@@ -235,6 +235,17 @@
             <option value="G9">G9</option>
             <option value="G10">G10</option>
           </select>
+          <button
+            id="exportExcelBtn"
+            type="button"
+            onclick="exportScheduleToExcel()"
+            class="ml-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Exportar Excel
+          </button>
         </div>
       </div>
 
@@ -702,6 +713,49 @@
 
     function getRowTotal(row) {
       return row.d1 + row.lanche + row.d2;
+    }
+
+    // Exporta toda a escala distribuída por nomes e grupos para um arquivo .xlsx
+    function exportScheduleToExcel() {
+      if (typeof XLSX === 'undefined') return;
+
+      const formatList = (arr) =>
+        arr && arr.length > 0
+          ? arr.map((a) => `[${a.group}] ${a.code} - ${a.name}`).join('; ')
+          : '';
+
+      const sheetData = SCHEDULE_DATA.map((row) => {
+        const assign = ASSIGNMENTS[row.time] || { d1: [], lanche: [], d2: [] };
+        return {
+          'Período': row.time,
+          'Turno': row.period === 'afternoon' ? 'Tarde' : 'Manhã',
+          'Qtd Descanso 1': row.d1,
+          'Agentes Descanso 1 (10m)': formatList(assign.d1),
+          'Qtd Lanche': row.lanche,
+          'Agentes Lanche (20m)': formatList(assign.lanche),
+          'Qtd Descanso 2': row.d2,
+          'Agentes Descanso 2 (10m)': formatList(assign.d2),
+          'Total do Slot': getRowTotal(row),
+          'Confirmados (Supervisão)': state.checkins[row.time] || 0,
+        };
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(sheetData);
+      ws['!cols'] = [
+        { wch: 10 },
+        { wch: 10 },
+        { wch: 15 },
+        { wch: 55 },
+        { wch: 12 },
+        { wch: 55 },
+        { wch: 15 },
+        { wch: 55 },
+        { wch: 14 },
+        { wch: 24 },
+      ];
+      XLSX.utils.book_append_sheet(wb, ws, 'Escala de Pausas N1');
+      XLSX.writeFile(wb, 'Escala_de_Pausas_N1.xlsx');
     }
 
     // =========================================================================
