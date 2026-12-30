@@ -272,12 +272,11 @@
         <table class="w-full text-sm text-left border-collapse">
           <thead class="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
             <tr>
-              <th class="px-5 py-3.5 font-semibold">Período</th>
+              <th class="px-5 py-3.5 font-semibold text-center">Período</th>
               <th class="px-4 py-3.5 font-semibold text-center text-indigo-600 dark:text-indigo-400">Descanso 1 (10 min)</th>
               <th class="px-4 py-3.5 font-semibold text-center text-amber-600 dark:text-amber-400">Lanche (20 min)</th>
               <th class="px-4 py-3.5 font-semibold text-center text-emerald-600 dark:text-emerald-400">Descanso 2 (10 min)</th>
-              <th class="px-4 py-3.5 font-semibold text-center">Total do Slot</th>
-              <th class="px-5 py-3.5 font-semibold text-center">Controle da Supervisão</th>
+              <th class="px-4 py-3.5 font-semibold text-center">Total Previsto</th>
             </tr>
           </thead>
           <tbody id="scheduleTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -992,7 +991,7 @@
       if (filtered.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="6" class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            <td colspan="5" class="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
               Nenhum horário encontrado para os filtros selecionados.
             </td>
           </tr>`;
@@ -1003,55 +1002,17 @@
         .map((row) => {
           const total = getRowTotal(row);
           const isCurrent = row.time === activeSlot;
-          const confirmed = Math.min(total, state.checkins[row.time] || 0);
-          const isComplete = total > 0 && confirmed >= total;
           const slotAssign = ASSIGNMENTS[row.time] || { d1: [], lanche: [], d2: [] };
           let rowClass = 'transition-colors hover:bg-slate-50/90 dark:hover:bg-slate-800/50';
           if (isCurrent) {
             rowClass =
               'bg-indigo-50/90 dark:bg-indigo-500/15 ring-1 ring-inset ring-indigo-400/50 dark:ring-indigo-400/40';
-          } else if (isComplete) {
-            rowClass = 'bg-emerald-50/50 dark:bg-emerald-500/10 hover:bg-emerald-50 dark:hover:bg-emerald-500/15';
           }
-
-          const controlHtml =
-            total === 0
-              ? `<span class="text-slate-300 dark:text-slate-700 text-xs">—</span>`
-              : `
-                <div class="inline-flex items-center justify-center gap-1.5">
-                  <button
-                    type="button"
-                    onclick="adjustCheckin('${row.time}', -1, ${total})"
-                    aria-label="Remover 1 agente em pausa às ${row.time}"
-                    class="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center transition disabled:opacity-30"
-                    ${confirmed <= 0 ? 'disabled' : ''}
-                  >−</button>
-                  <button
-                    type="button"
-                    onclick="toggleAllSlotCheckin('${row.time}', ${total})"
-                    title="Clique para marcar/desmarcar todos"
-                    class="min-w-[4.5rem] px-2.5 py-1 rounded-lg text-xs font-bold tabular-nums border transition ${
-                      isComplete
-                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                        : confirmed > 0
-                        ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
-                    }"
-                  >${confirmed} / ${total}</button>
-                  <button
-                    type="button"
-                    onclick="adjustCheckin('${row.time}', 1, ${total})"
-                    aria-label="Adicionar 1 agente em pausa às ${row.time}"
-                    class="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-sm flex items-center justify-center transition disabled:opacity-30"
-                    ${confirmed >= total ? 'disabled' : ''}
-                  >+</button>
-                </div>
-              `;
 
           return `
             <tr class="${rowClass}" data-slot="${row.time}">
-              <td class="px-5 py-3 font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap align-top">
-                <div class="flex items-center gap-2">
+              <td class="px-5 py-3 font-bold tabular-nums text-slate-900 dark:text-white whitespace-nowrap text-center align-middle">
+                <div class="flex items-center justify-center gap-2">
                   <span>${row.time}</span>
                   ${isCurrent ? '<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">AGORA</span>' : ''}
                 </div>
@@ -1065,11 +1026,8 @@
               <td class="px-4 py-3 text-center align-top">
                 ${badgeCell(row.d2, 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300', slotAssign.d2)}
               </td>
-              <td class="px-4 py-3 text-center font-extrabold tabular-nums text-slate-800 dark:text-slate-100 align-top">
+              <td class="px-4 py-3 text-center font-extrabold tabular-nums text-slate-800 dark:text-slate-100 align-middle">
                 ${total > 0 ? total : '<span class="text-slate-300 dark:text-slate-700 font-normal">0</span>'}
-              </td>
-              <td class="px-5 py-3 text-center whitespace-nowrap align-top">
-                ${controlHtml}
               </td>
             </tr>`;
         })
