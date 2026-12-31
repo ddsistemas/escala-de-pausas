@@ -264,6 +264,16 @@
             </svg>
             Exportar Excel
           </button>
+          <label
+            for="importExcelInput"
+            class="ml-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Importar Excel
+          </label>
+          <input id="importExcelInput" type="file" accept=".xlsx,.xls" class="hidden" onchange="handleImportExcelFile(event)" />
         </div>
       </div>
 
@@ -356,130 +366,198 @@
       { time: '12:50', period: 'morning', d1: 0, lanche: 0, d2: 0 },
       { time: '13:00', period: 'morning', d1: 0, lanche: 1, d2: 0 },
       { time: '13:10', period: 'morning', d1: 0, lanche: 0, d2: 0 },
-      { time: '13:20', period: 'morning', d1: 0, lanche: 1, d2: 0 },
-      { time: '13:30', period: 'morning', d1: 1, lanche: 0, d2: 0 },
-      { time: '13:40', period: 'morning', d1: 0, lanche: 1, d2: 0 },
+      { time: '13:20', period: 'morning', d1: 0, lanche: 0, d2: 0 },
+      { time: '13:30', period: 'morning', d1: 0, lanche: 0, d2: 0 },
+      { time: '13:40', period: 'morning', d1: 0, lanche: 0, d2: 0 },
       { time: '13:50', period: 'morning', d1: 0, lanche: 0, d2: 0 },
       // Tarde (14:00 - 18:50)
       { time: '14:00', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
-      { time: '14:10', period: 'afternoon', d1: 0, lanche: 0, d2: 1 },
-      { time: '14:20', period: 'afternoon', d1: 0, lanche: 0, d2: 1 },
-      { time: '14:30', period: 'afternoon', d1: 0, lanche: 0, d2: 1 },
-      { time: '14:40', period: 'afternoon', d1: 0, lanche: 0, d2: 1 },
-      { time: '14:50', period: 'afternoon', d1: 0, lanche: 0, d2: 1 },
-      { time: '15:00', period: 'afternoon', d1: 5, lanche: 1, d2: 0 },
-      { time: '15:10', period: 'afternoon', d1: 5, lanche: 0, d2: 0 },
-      { time: '15:20', period: 'afternoon', d1: 4, lanche: 0, d2: 0 },
-      { time: '15:30', period: 'afternoon', d1: 3, lanche: 0, d2: 0 },
-      { time: '15:40', period: 'afternoon', d1: 3, lanche: 0, d2: 0 },
-      { time: '15:50', period: 'afternoon', d1: 3, lanche: 0, d2: 0 },
-      { time: '16:00', period: 'afternoon', d1: 0, lanche: 3, d2: 0 },
+      { time: '14:10', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '14:20', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '14:30', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '14:40', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '14:50', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '15:00', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '15:10', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '15:20', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '15:30', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '15:40', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '15:50', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '16:00', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
       { time: '16:10', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
-      { time: '16:20', period: 'afternoon', d1: 0, lanche: 5, d2: 0 },
+      { time: '16:20', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
       { time: '16:30', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
-      { time: '16:40', period: 'afternoon', d1: 0, lanche: 6, d2: 1 },
+      { time: '16:40', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
       { time: '16:50', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
-      { time: '17:00', period: 'afternoon', d1: 0, lanche: 5, d2: 0 },
+      { time: '17:00', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
       { time: '17:10', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
-      { time: '17:20', period: 'afternoon', d1: 0, lanche: 4, d2: 0 },
+      { time: '17:20', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
       { time: '17:30', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
       { time: '17:40', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
       { time: '17:50', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
-      { time: '18:00', period: 'afternoon', d1: 0, lanche: 0, d2: 3 },
-      { time: '18:10', period: 'afternoon', d1: 0, lanche: 0, d2: 3 },
-      { time: '18:20', period: 'afternoon', d1: 0, lanche: 0, d2: 3 },
-      { time: '18:30', period: 'afternoon', d1: 0, lanche: 0, d2: 4 },
-      { time: '18:40', period: 'afternoon', d1: 0, lanche: 0, d2: 5 },
-      { time: '18:50', period: 'afternoon', d1: 0, lanche: 0, d2: 5 },
+      { time: '18:00', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '18:10', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '18:20', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '18:30', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '18:40', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
+      { time: '18:50', period: 'afternoon', d1: 0, lanche: 0, d2: 0 },
     ];
 
-    function getActiveShiftsNow(now = new Date()) {
+    function formatExcelTime(val) {
+      if (val === null || val === undefined || val === '') return '';
+      if (typeof val === 'number') {
+        const totalMinutes = Math.round((val % 1) * 24 * 60);
+        const h = Math.floor(totalMinutes / 60) % 24;
+        const m = totalMinutes % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      }
+      const str = String(val).trim();
+      const match = str.match(/(\d{1,2}):(\d{2})/);
+      if (match) {
+        return `${match[1].padStart(2, '0')}:${match[2]}`;
+      }
+      return '';
+    }
+
+    function getActiveShiftsNow(now) {
       const hour = now.getHours();
       const activeShifts = SHIFTS_DATA.filter((s) => hour >= s.startHour && hour < s.endHour);
       const activeTotal = activeShifts.reduce((acc, s) => acc + s.agentes, 0);
       return { activeShifts, activeTotal };
     }
 
-    function formatExcelTime(val) {
-      if (val == null || val === '') return null;
-      if (typeof val === 'number') {
-        const totalMinutes = Math.round(val * 24 * 60);
-        const hh = String(Math.floor(totalMinutes / 60) % 24).padStart(2, '0');
-        const mm = String(totalMinutes % 60).padStart(2, '0');
-        return `${hh}:${mm}`;
-      }
-      const str = String(val).trim();
-      const m = str.match(/^(\d{1,2}):(\d{2})/);
-      if (m) return `${m[1].padStart(2, '0')}:${m[2]}`;
-      return null;
+    async function loadExcelFromRepo() {
+      // Fallback seguro: mantém SCHEDULE_DATA embutido se Pausas.xlsx não estiver disponível
+      return false;
     }
 
-    async function loadExcelFromRepo() {
-      try {
-        if (typeof XLSX === 'undefined') return;
-        const res = await fetch(`./Pausas.xlsx?v=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) return;
-        const buf = await res.arrayBuffer();
-        const wb = XLSX.read(buf, { type: 'array', cellDates: false });
-        const sheet = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null });
+    // Processa o workbook de escala por agente (ignora colunas de Sábado)
+    let usingCustomExcel = false;
+    function applyAgentScheduleWorkbook(wb) {
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null });
 
-        let headerRowIdx = -1;
-        let mCol = -1;
-        let aCol = -1;
-        for (let r = 0; r < rows.length; r++) {
-          const row = rows[r] || [];
-          const pCols = [];
-          row.forEach((cell, c) => {
-            if (typeof cell === 'string' && cell.toLowerCase().includes('período')) {
-              pCols.push(c);
-            }
+      // Detecta a linha de cabeçalho "Nome" e as 3 primeiras colunas de pausa (Segunda a Sexta)
+      let startRow = 2;
+      let nameCol = 1;
+      let groupCol = 2;
+      let d1Col = 3;
+      let lancheCol = 4;
+      let d2Col = 5;
+
+      for (let r = 0; r < Math.min(rows.length, 10); r++) {
+        const row = rows[r] || [];
+        const nIdx = row.findIndex(
+          (cell) => typeof cell === 'string' && cell.trim().toLowerCase() === 'nome'
+        );
+        if (nIdx !== -1) {
+          nameCol = nIdx;
+          const supIdx = row.findIndex(
+            (cell) => typeof cell === 'string' && cell.trim().toLowerCase().includes('supervisor')
+          );
+          groupCol = supIdx !== -1 ? supIdx : nIdx + 1;
+          d1Col = groupCol + 1;
+          lancheCol = groupCol + 2;
+          d2Col = groupCol + 3;
+          startRow = r + 2; // Pula a sublinha (Pausa 10 / Pausa 20 / Pausa 10)
+          break;
+        }
+      }
+
+      const customAssignments = {};
+      const slotCounts = {};
+
+      for (let r = startRow; r < rows.length; r++) {
+        const row = rows[r] || [];
+        const name = row[nameCol] ? String(row[nameCol]).trim() : '';
+        const groupOrSup = row[groupCol] ? String(row[groupCol]).trim() : '';
+        if (!name || name.toLowerCase() === 'nome') continue;
+
+        const matched = AGENTS_BY_GROUP.find(
+          (a) => a.name.toLowerCase() === name.toLowerCase()
+        );
+        const agent = matched || {
+          code: `E${r}`,
+          name,
+          group: groupOrSup || 'G1',
+          shift: 'morning',
+        };
+
+        // Lê somente Segunda a Sexta (d1Col, lancheCol, d2Col); Sábado é ignorado
+        const d1Time = formatExcelTime(row[d1Col]);
+        const lancheTime = formatExcelTime(row[lancheCol]);
+        const d2Time = formatExcelTime(row[d2Col]);
+
+        const add = (time, type) => {
+          if (!time || time === '00:00') return;
+          if (!customAssignments[time]) {
+            customAssignments[time] = { d1: [], lanche: [], d2: [] };
+            slotCounts[time] = { d1: 0, lanche: 0, d2: 0 };
+          }
+          customAssignments[time][type].push(agent);
+          slotCounts[time][type]++;
+        };
+
+        add(d1Time, 'd1');
+        add(lancheTime, 'lanche');
+        add(d2Time, 'd2');
+      }
+
+      if (Object.keys(customAssignments).length > 0) {
+        usingCustomExcel = true;
+        ASSIGNMENTS = customAssignments;
+        SCHEDULE_DATA = Object.keys(slotCounts)
+          .sort()
+          .map((time) => {
+            const hour = Number(time.split(':')[0]);
+            return {
+              time,
+              period: hour < 14 ? 'morning' : 'afternoon',
+              d1: slotCounts[time].d1,
+              lanche: slotCounts[time].lanche,
+              d2: slotCounts[time].d2,
+            };
           });
-          if (pCols.length >= 2) {
-            headerRowIdx = r;
-            mCol = pCols[0];
-            aCol = pCols[1];
-            break;
-          }
-        }
-        if (headerRowIdx === -1) return;
+        populateNameFilter();
+        updateClockAndActiveKPI();
+        renderTable();
+        renderChart();
+        return true;
+      }
+      return false;
+    }
 
-        const morningRows = [];
-        const afternoonRows = [];
-        for (let r = headerRowIdx + 2; r < rows.length; r++) {
-          const row = rows[r] || [];
-          const mTime = formatExcelTime(row[mCol]);
-          if (mTime && mTime !== '00:00') {
-            morningRows.push({
-              time: mTime,
-              period: 'morning',
-              d1: Number(row[mCol + 1]) || 0,
-              lanche: Number(row[mCol + 2]) || 0,
-              d2: Number(row[mCol + 3]) || 0,
-            });
-          }
-          const aTime = formatExcelTime(row[aCol]);
-          if (aTime && aTime !== '00:00') {
-            afternoonRows.push({
-              time: aTime,
-              period: 'afternoon',
-              d1: Number(row[aCol + 1]) || 0,
-              lanche: Number(row[aCol + 2]) || 0,
-              d2: Number(row[aCol + 3]) || 0,
-            });
-          }
+    // Permite importar o arquivo Escala_de_Pausas_N1_2.xlsx diretamente no navegador/Preview
+    function handleImportExcelFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file || typeof XLSX === 'undefined') return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array', cellDates: false });
+          applyAgentScheduleWorkbook(wb);
+        } catch (err) {
+          console.error('Erro ao ler a planilha selecionada:', err);
         }
+      };
+      reader.readAsArrayBuffer(file);
+    }
 
-        const combined = [...morningRows, ...afternoonRows];
-        if (combined.length > 0) {
-          SCHEDULE_DATA = combined;
-          assignAgentsToSchedule();
-          updateClockAndActiveKPI();
-          renderTable();
-          renderChart();
+    // Tenta ler ./Escala_de_Pausas_N1_2.xlsx ou ./Escala_de_Pausas_N1.xlsx (por agente) na pasta do site
+    async function loadAgentScheduleFromExcel() {
+      if (typeof XLSX === 'undefined') return;
+      const candidates = ['./Escala_de_Pausas_N1_2.xlsx', './Escala_de_Pausas_N1.xlsx'];
+      for (const path of candidates) {
+        try {
+          const res = await fetch(`${path}?v=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) continue;
+          const buf = await res.arrayBuffer();
+          const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+          if (applyAgentScheduleWorkbook(wb)) return;
+        } catch (err) {
+          console.warn(`Não foi possível carregar ${path}:`, err);
         }
-      } catch (err) {
-        console.warn('Usando dados embutidos (fallback):', err);
       }
     }
 
@@ -686,7 +764,9 @@
         if (JSON.stringify(remote) !== JSON.stringify(state.checkins)) {
           state.checkins = remote;
           saveCheckins();
-          assignAgentsToSchedule();
+          if (!usingCustomExcel) {
+            assignAgentsToSchedule();
+          }
           renderTable();
           updateClockAndActiveKPI();
           renderChart();
@@ -1224,79 +1304,6 @@
       });
 
       renderTable();
-    }
-
-    // Tenta ler ./Escala_de_Pausas_N1.xlsx (por agente) se existir na pasta do site
-    async function loadAgentScheduleFromExcel() {
-      try {
-        if (typeof XLSX === 'undefined') return;
-        const res = await fetch(`./Escala_de_Pausas_N1.xlsx?v=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) return;
-        const buf = await res.arrayBuffer();
-        const wb = XLSX.read(buf, { type: 'array', cellDates: false });
-        const sheet = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null });
-
-        const customAssignments = {};
-        const slotCounts = {};
-
-        for (let r = 2; r < rows.length; r++) {
-          const row = rows[r] || [];
-          const name = row[1] ? String(row[1]).trim() : '';
-          const groupOrSup = row[2] ? String(row[2]).trim() : '';
-          if (!name) continue;
-
-          const matched = AGENTS_BY_GROUP.find(
-            (a) => a.name.toLowerCase() === name.toLowerCase()
-          );
-          const agent = matched || {
-            code: `E${r}`,
-            name,
-            group: groupOrSup || 'G1',
-            shift: 'morning',
-          };
-
-          const d1Time = formatExcelTime(row[3]);
-          const lancheTime = formatExcelTime(row[4]);
-          const d2Time = formatExcelTime(row[5]);
-
-          const add = (time, type) => {
-            if (!time || time === '00:00') return;
-            if (!customAssignments[time]) {
-              customAssignments[time] = { d1: [], lanche: [], d2: [] };
-              slotCounts[time] = { d1: 0, lanche: 0, d2: 0 };
-            }
-            customAssignments[time][type].push(agent);
-            slotCounts[time][type]++;
-          };
-
-          add(d1Time, 'd1');
-          add(lancheTime, 'lanche');
-          add(d2Time, 'd2');
-        }
-
-        if (Object.keys(customAssignments).length > 0) {
-          ASSIGNMENTS = customAssignments;
-          SCHEDULE_DATA = Object.keys(slotCounts)
-            .sort()
-            .map((time) => {
-              const hour = Number(time.split(':')[0]);
-              return {
-                time,
-                period: hour < 14 ? 'morning' : 'afternoon',
-                d1: slotCounts[time].d1,
-                lanche: slotCounts[time].lanche,
-                d2: slotCounts[time].d2,
-              };
-            });
-          populateNameFilter();
-          updateClockAndActiveKPI();
-          renderTable();
-          renderChart();
-        }
-      } catch (err) {
-        console.warn('Escala_de_Pausas_N1.xlsx não encontrada, usando distribuição automática:', err);
-      }
     }
 
     // Boot
